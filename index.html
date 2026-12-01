@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>PRO CHAT</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; background: #000; color: #fff;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  #app { display: flex; flex-direction: column; height: 100vh; height: 100dvh; background: #000; }
+
+  /* header */
+  header { display: flex; align-items: center; justify-content: space-between;
+    padding: 14px 18px; border-bottom: 1px solid #1a1a1a; background: #000; flex-shrink: 0; }
+  .logo { font-size: 20px; font-weight: 800; letter-spacing: 2px; color: #fff; }
+  .head-right { display: flex; align-items: center; gap: 12px; }
+  .online { font-size: 12px; color: #888; display: flex; align-items: center; gap: 6px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: #2ecc71; }
+  .dot.off { background: #e74c3c; }
+  .me-chip { display: flex; align-items: center; gap: 8px; }
+  .me-chip .nm { font-size: 14px; font-weight: 600; max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  /* avatar */
+  .pfp { width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+    font-weight: 700; font-size: 14px; color: #fff; flex-shrink: 0; text-transform: uppercase; user-select: none; }
+  .me-chip .pfp { width: 32px; height: 32px; font-size: 13px; }
+
+  /* messages */
+  #messages { flex: 1; overflow-y: auto; padding: 18px 14px; display: flex; flex-direction: column; gap: 12px; scroll-behavior: smooth; }
+  #messages::-webkit-scrollbar { width: 6px; }
+  #messages::-webkit-scrollbar-thumb { background: #222; border-radius: 3px; }
+  .row { display: flex; align-items: flex-end; gap: 8px; max-width: 100%; }
+  .row.me { flex-direction: row-reverse; }
+  .bubble { max-width: min(75%, 560px); padding: 9px 13px; border-radius: 16px; background: #141414; border: 1px solid #222; }
+  .row.me .bubble { background: #fff; color: #000; border-color: #fff; border-bottom-right-radius: 4px; }
+  .row:not(.me) .bubble { border-bottom-left-radius: 4px; }
+  .name { font-size: 12px; font-weight: 700; margin-bottom: 3px; color: #aaa; }
+  .row.me .name { color: #555; text-align: right; }
+  .text { font-size: 15px; line-height: 1.4; white-space: pre-wrap; word-wrap: break-word; overflow-wrap: anywhere; }
+  .time { font-size: 10px; color: #666; margin-top: 4px; text-align: right; }
+  .row.me .time { color: #777; }
+  .sys { align-self: center; font-size: 12px; color: #666; background: #0c0c0c; border: 1px solid #1a1a1a; padding: 4px 12px; border-radius: 12px; }
+
+  /* input */
+  .composer { display: flex; align-items: flex-end; gap: 10px; padding: 12px 14px calc(12px + env(safe-area-inset-bottom));
+    border-top: 1px solid #1a1a1a; background: #000; flex-shrink: 0; }
+  #msg { flex: 1; resize: none; background: #0f0f0f; color: #fff; border: 1px solid #262626; border-radius: 20px;
+    padding: 11px 16px; font-size: 15px; font-family: inherit; line-height: 1.4; max-height: 140px; outline: none; }
+  #msg:focus { border-color: #fff; }
+  #msg::placeholder { color: #666; }
+  #send { background: #fff; color: #000; border: none; border-radius: 50%; width: 44px; height: 44px; cursor: pointer;
+    font-size: 18px; font-weight: 700; flex-shrink: 0; transition: transform .1s; }
+  #send:active { transform: scale(.92); }
+  #send:disabled { opacity: .4; cursor: default; }
+
+  /* nickname modal */
+  #modal { position: fixed; inset: 0; background: #000; display: flex; align-items: center; justify-content: center; z-index: 10; padding: 20px; }
+  #modal.hide { display: none; }
+  .card { width: 100%; max-width: 360px; text-align: center; }
+  .card h1 { font-size: 30px; letter-spacing: 3px; margin-bottom: 8px; }
+  .card p { color: #888; font-size: 14px; margin-bottom: 22px; }
+  #nick { width: 100%; background: #0f0f0f; color: #fff; border: 1px solid #262626; border-radius: 12px;
+    padding: 14px 16px; font-size: 16px; outline: none; text-align: center; }
+  #nick:focus { border-color: #fff; }
+  #join { width: 100%; margin-top: 12px; background: #fff; color: #000; border: none; border-radius: 12px;
+    padding: 14px; font-size: 16px; font-weight: 700; cursor: pointer; }
+  #join:disabled { opacity: .5; cursor: default; }
+  #err { color: #ff5555; font-size: 13px; min-height: 18px; margin-top: 12px; }
+</style>
+</head>
+<body>
+
+<div id="modal">
+  <div class="card">
+    <h1>PRO CHAT</h1>
+    <p>Set your nickname to start chatting</p>
+    <input id="nick" type="text" maxlength="20" placeholder="Nickname" autocomplete="off" autofocus>
+    <button id="join">Enter Chat</button>
+    <div id="err"></div>
+  </div>
+</div>
+
+<div id="app">
+  <header>
+    <div class="logo">PRO CHAT</div>
+    <div class="head-right">
+      <div class="online"><span class="dot off" id="dot"></span><span id="count">0 online</span></div>
+      <div class="me-chip">
+        <div class="pfp" id="mePfp"></div>
+        <div class="nm" id="meName"></div>
+      </div>
+    </div>
+  </header>
+
+  <div id="messages"></div>
+
+  <div class="composer">
+    <textarea id="msg" rows="1" placeholder="Type a message...  (Enter = send, Shift+Enter = new line)"></textarea>
+    <button id="send" title="Send">&#10148;</button>
+  </div>
+</div>
+
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var modal = $('modal'), nickInput = $('nick'), joinBtn = $('join'), errEl = $('err');
+  var messagesEl = $('messages'), msgInput = $('msg'), sendBtn = $('send');
+  var dot = $('dot'), countEl = $('count'), mePfp = $('mePfp'), meName = $('meName');
+
+  var me = { nick: '', token: '' };
+  var es = null;
+  var seen = {};
+
+  function colorFor(name) {
+    var h = 0;
+    for (var i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) % 360;
+    return 'hsl(' + h + ', 55%, 38%)';
+  }
+
+  function makePfp(name) {
+    var d = document.createElement('div');
+    d.className = 'pfp';
+    d.textContent = Array.from(name).slice(0, 2).join('');
+    d.style.background = colorFor(name);
+    return d;
+  }
+
+  function fmtTime(t) {
+    var d = new Date(t);
+    var h = d.getHours(), m = d.getMinutes();
+    var ap = h >= 12 ? 'PM' : 'AM';
+    h = h % 12 || 12;
+    return h + ':' + (m < 10 ? '0' : '') + m + ' ' + ap;
+  }
+
+  function nearBottom() {
+    return messagesEl.scrollHeight - messagesEl.scrollTop - messagesEl.clientHeight < 120;
+  }
+
+  function scrollDown(force) {
+    messagesEl.scrollTop = messagesEl.scrollHeight;
+  }
+
+  function addMessage(m, forceScroll) {
+    if (seen[m.id]) return;
+    seen[m.id] = true;
+    var stick = forceScroll || nearBottom();
+
+    if (m.system) {
+      var s = document.createElement('div');
+      s.className = 'sys';
+      s.textContent = m.text;
+      messagesEl.appendChild(s);
+    } else {
+      var mine = m.nick.toLowerCase() === me.nick.toLowerCase();
+      var row = document.createElement('div');
+      row.className = 'row' + (mine ? ' me' : '');
+      row.appendChild(makePfp(m.nick));
+
+      var b = document.createElement('div');
+      b.className = 'bubble';
+      var n = document.createElement('div');
+      n.className = 'name';
+      n.textContent = m.nick;
+      var t = document.createElement('div');
+      t.className = 'text';
+      t.textContent = m.text;
+      var tm = document.createElement('div');
+      tm.className = 'time';
+      tm.textContent = fmtTime(m.t);
+      b.appendChild(n); b.appendChild(t); b.appendChild(tm);
+      row.appendChild(b);
+      messagesEl.appendChild(row);
+    }
+    if (stick) scrollDown();
+  }
+
+  function showModal(msg) {
+    if (es) { es.close(); es = null; }
+    dot.className = 'dot off';
+    modal.classList.remove('hide');
+    errEl.textContent = msg || '';
+    joinBtn.disabled = false;
+    nickInput.focus();
+  }
+
+  function connect() {
+    if (es) es.close();
+    es = new EventSource('/events?token=' + encodeURIComponent(me.token));
+
+    es.addEventListener('init', function (e) {
+      var d = JSON.parse(e.data);
+      messagesEl.innerHTML = '';
+      seen = {};
+      d.history.forEach(function (m) { addMessage(m, true); });
+      scrollDown();
+    });
+    es.addEventListener('message', function (e) { addMessage(JSON.parse(e.data)); });
+    es.addEventListener('system', function (e) { addMessage(JSON.parse(e.data)); });
+    es.addEventListener('online', function (e) {
+      var d = JSON.parse(e.data);
+      countEl.textContent = d.count + ' online';
+    });
+    es.onopen = function () { dot.className = 'dot'; };
+    es.onerror = function () {
+      dot.className = 'dot off';
+      // CLOSED = server rejected the session permanently
+      if (es && es.readyState === 2) {
+        try { sessionStorage.removeItem('prochat'); } catch (x) {}
+        showModal('Session expired. Please enter your nickname again.');
+      }
+    };
+  }
+
+  function enterChat() {
+    meName.textContent = me.nick;
+    mePfp.textContent = Array.from(me.nick).slice(0, 2).join('');
+    mePfp.style.background = colorFor(me.nick);
+    modal.classList.add('hide');
+    connect();
+    msgInput.focus();
+  }
+
+  function join() {
+    var nick = nickInput.value.trim();
+    if (nick.length < 2) { errEl.textContent = 'Nickname must be at least 2 characters'; return; }
+    joinBtn.disabled = true;
+    errEl.textContent = '';
+
+    var saved = null;
+    try { saved = JSON.parse(sessionStorage.getItem('prochat') || 'null'); } catch (x) {}
+    var token = saved && saved.nick.toLowerCase() === nick.toLowerCase() ? saved.token : '';
+
+    fetch('/join', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ nick: nick, token: token })
+    }).then(function (r) {
+      return r.json().then(function (d) { return { status: r.status, d: d }; });
+    }).then(function (x) {
+      if (x.status === 200) {
+        me.nick = x.d.nick;
+        me.token = x.d.token;
+        try { sessionStorage.setItem('prochat', JSON.stringify(me)); } catch (e) {}
+        enterChat();
+      } else {
+        errEl.textContent = x.d.error || 'Could not join';
+        joinBtn.disabled = false;
+      }
+    }).catch(function () {
+      errEl.textContent = 'Cannot reach server. Try again.';
+      joinBtn.disabled = false;
+    });
+  }
+
+  function send() {
+    var text = msgInput.value.trim();
+    if (!text) return;
+    sendBtn.disabled = true;
+    fetch('/send', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token: me.token, text: text })
+    }).then(function (r) {
+      if (r.status === 401) {
+        try { sessionStorage.removeItem('prochat'); } catch (x) {}
+        showModal('Session expired. Please enter your nickname again.');
+        return;
+      }
+      if (r.ok) {
+        msgInput.value = '';
+        msgInput.style.height = 'auto';
+        scrollDown();
+      }
+    }).catch(function () {}).then(function () {
+      sendBtn.disabled = false;
+      msgInput.focus();
+    });
+  }
+
+  joinBtn.addEventListener('click', join);
+  nickInput.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { e.preventDefault(); join(); }
+  });
+
+  sendBtn.addEventListener('click', send);
+  msgInput.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+      e.preventDefault();
+      send();
+    }
+  });
+  msgInput.addEventListener('input', function () {
+    msgInput.style.height = 'auto';
+    msgInput.style.height = Math.min(msgInput.scrollHeight, 140) + 'px';
+  });
+
+  // auto-rejoin on refresh
+  try {
+    var saved = JSON.parse(sessionStorage.getItem('prochat') || 'null');
+    if (saved && saved.nick) nickInput.value = saved.nick;
+  } catch (x) {}
+})();
+</script>
+</body>
+</html>
