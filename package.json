@@ -1,7 +1,8 @@
 {
   "name": "pro-chat",
-  "version": "1.0.0",
-  "description": "PRO CHAT - realtime public chat (zero dependencies)",
+  "version": "2.0.0",
+  "private": true,
+  "description": "PRO CHAT - realtime chat with media uploads and WebRTC screen sharing",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"
