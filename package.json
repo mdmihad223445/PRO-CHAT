@@ -1,0 +1,12 @@
+{
+  "name": "pro-chat",
+  "version": "1.0.0",
+  "description": "PRO CHAT - realtime public chat (zero dependencies)",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=16"
+  }
+}
