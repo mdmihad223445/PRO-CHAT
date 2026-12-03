@@ -52,6 +52,13 @@ Calls and screen sharing are peer-to-peer WebRTC and use free public STUN server
 
 The page picks these up automatically from `/ice`.
 
+## Voice call troubleshooting
+- **No microphone prompt / "Microphone is blocked":** click the lock icon next to the site address, set Microphone to Allow, then press **Retry** in the call panel. You stay in the call; no need to leave.
+- **Nobody can hear anyone:** both people must allow the microphone, and the page must be on https (Render gives you this). Open the site in Chrome, Edge, Firefox or Safari, not inside another app's built-in browser.
+- **A name shows "connecting…" or "no audio":** the two networks cannot connect directly. Add a TURN relay (see above) and redeploy.
+- **Green ring:** a green outline appears around anyone who is talking, in the call panel, next to their chat messages, and around your own picture in the header.
+- Keep your `.env` file private. It is listed in `.gitignore`; do not upload it to GitHub. Put the same values in Render's Environment tab.
+
 ## Important limits / honest notes
 - A Node process cannot force Render Free to stay awake. Render Free web services spin down after 15 minutes without inbound traffic, and their local filesystem is ephemeral. Use paid compute + persistent disk for 24/7 operation and durable uploads.
 - Chat messages, call state and online-user state are in memory. They are not a permanent database and will reset on a server restart/redeploy. Uploaded media survives when the persistent disk is mounted correctly.

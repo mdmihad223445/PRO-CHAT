@@ -47,8 +47,13 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
 .tile{flex:0 0 auto;width:78px;text-align:center;user-select:none;-webkit-touch-callout:none}
 .tile .av{position:relative;width:60px;height:60px;margin:0 auto 8px}
 .tile .pfp{width:60px;height:60px;font-size:19px}
-.tile .av::after{content:"";position:absolute;inset:-5px;border-radius:50%;border:2px solid var(--live);opacity:0;transform:scale(.9);transition:opacity .16s,transform .16s,box-shadow .16s;pointer-events:none}
-.tile.speaking .av::after{opacity:1;transform:scale(1);box-shadow:0 0 20px rgba(61,220,151,.5)}
+.tile .av::after{content:"";position:absolute;inset:-5px;border-radius:50%;border:3px solid #3ba55c;opacity:0;transform:scale(.9);transition:opacity .16s,transform .16s,box-shadow .16s;pointer-events:none}
+.tile.speaking .av::after{opacity:1;transform:scale(1);box-shadow:0 0 0 2px rgba(59,165,92,.22),0 0 20px rgba(59,165,92,.55)}
+.tstat{font-size:10px;color:var(--mut);margin-top:2px}.tstat.bad{color:#ff8794}
+.callnote{display:none;align-items:center;gap:12px;margin:2px 0 12px;padding:10px 12px;border:1px solid rgba(255,84,104,.35);background:rgba(255,84,104,.08);border-radius:14px;font-size:12px;line-height:1.45;color:#ffb0b9}
+.callnote.show{display:flex}.callnote span{flex:1}
+.row .pfp,#mePfp{transition:box-shadow .15s}
+.row .pfp.speaking,#mePfp.speaking{box-shadow:0 0 0 2px #000,0 0 0 4px #3ba55c}
 .tile .tname{font-size:12px;color:#d9d9de;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tile.me .tname{color:#fff;font-weight:650}
 .tile:not(.me){cursor:context-menu}
@@ -125,7 +130,7 @@ video.media{width:min(520px,100%);height:auto}
 .mi.hot .mi-ic{background:#f5f5f6;color:#000}
 .mi.stop .mi-ic{background:rgba(255,84,104,.16);color:#ff8794;border-color:rgba(255,84,104,.4)}
 .picker{left:14px;right:14px;max-width:392px;padding:12px;display:flex;flex-direction:column;height:min(400px,58dvh)}
-.picker.gifpicker{left:auto;max-width:420px}
+.picker.gifpicker{left:auto;max-width:430px;height:min(520px,68dvh)}
 .psearch{width:100%;background:#09090a;border:1px solid var(--line);border-radius:12px;padding:10px 13px;font-size:14px;outline:none;flex-shrink:0}
 .psearch:focus{border-color:rgba(255,255,255,.35)}
 .ptabs{display:flex;gap:4px;margin:10px 0 8px;overflow-x:auto;scrollbar-width:none;flex-shrink:0}
@@ -141,11 +146,31 @@ video.media{width:min(520px,100%);height:auto}
 .elabel{font-size:11px;color:var(--mut);font-weight:650;letter-spacing:.06em;text-transform:uppercase;margin:6px 4px 6px}
 .pempty{display:grid;place-items:center;text-align:center;color:var(--mut);font-size:13px;line-height:1.5;padding:26px 18px;height:100%}
 .pempty b{color:#ddd;display:block;margin-bottom:5px;font-size:14px}
-.ggrid{columns:2;column-gap:6px}
-.gb{display:block;width:100%;margin:0 0 6px;padding:0;border:0;border-radius:10px;overflow:hidden;background:#111;break-inside:avoid}
+.gsearch{position:relative;flex-shrink:0}
+.gsearch .psearch{padding-left:38px;padding-right:36px}
+.gsearch .si{position:absolute;left:13px;top:50%;transform:translateY(-50%);color:var(--mut);pointer-events:none}
+.gclear{position:absolute;right:5px;top:50%;transform:translateY(-50%);width:28px;height:28px;border:0;border-radius:50%;background:transparent;color:var(--mut);display:none;place-items:center}
+.gclear.show{display:grid}.gclear:hover{color:#fff;background:rgba(255,255,255,.08)}
+.ptabs.cats{margin:10px 0 10px;gap:6px}
+.ptab.pill{background:#141416;border:1px solid var(--line);color:#c9c9d0}
+.ptab.pill:hover{border-color:var(--line2);color:#fff}
+.ptab.pill.active{background:#f5f5f6;border-color:#f5f5f6;color:#000}
+.gmas{display:flex;gap:6px;align-items:flex-start}
+.gcol{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
+.gb{position:relative;display:block;border-radius:10px;overflow:hidden;background:#111;cursor:pointer;outline-offset:-2px}
 .gb img{display:block;width:100%;height:auto;background:#141416;transition:transform .2s}
 .gb:hover img{transform:scale(1.03)}
-.gfoot{font-size:10px;color:#6d6d75;text-align:center;margin-top:8px;flex-shrink:0;letter-spacing:.04em}
+.gfav{position:absolute;top:6px;right:6px;width:28px;height:28px;border-radius:50%;border:0;background:rgba(0,0,0,.62);color:#fff;display:grid;place-items:center;opacity:0;transition:opacity .15s,transform .1s}
+.gb:hover .gfav,.gfav:focus-visible,.gfav.on{opacity:1}
+.gfav:active{transform:scale(.9)}
+.gfav.on{color:#ffd166}.gfav.on svg{fill:currentColor}
+@media(hover:none){.gfav{opacity:1}}
+.gsk{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.gsk div{border-radius:10px;background:linear-gradient(90deg,#111 0%,#1b1b1f 50%,#111 100%);background-size:200% 100%;animation:shimmer 1.3s linear infinite}
+.gfoot{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:9px;flex-shrink:0;font-size:10px;color:#6d6d75;letter-spacing:.04em}
+.gsrc{display:flex;gap:2px}
+.gsrc button{border:0;background:transparent;color:var(--mut);font-size:11px;font-weight:650;padding:4px 9px;border-radius:999px}
+.gsrc button:hover{color:#fff}.gsrc button.active{background:rgba(255,255,255,.13);color:#fff}
 .linkbox{display:flex;flex-direction:column;gap:10px;padding:6px 2px}
 .linkbox p{font-size:12px;color:var(--mut);line-height:1.5}
 .linkrow{display:flex;gap:8px}
@@ -208,6 +233,7 @@ video.media{width:min(520px,100%);height:auto}
 #toast.show{opacity:1;transform:translate(-50%,0)}
 @keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 @keyframes fade{from{opacity:0}to{opacity:1}}
+@keyframes shimmer{from{background-position:200% 0}to{background-position:-200% 0}}
 @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(61,220,151,.55)}70%{box-shadow:0 0 0 7px rgba(61,220,151,0)}100%{box-shadow:0 0 0 0 rgba(61,220,151,0)}}
 @media(max-width:560px){
   header{padding:12px 14px}.logo{font-size:13px;letter-spacing:.26em}.online{font-size:11px}.head-right{gap:10px}.me-chip .nm{max-width:70px}
@@ -232,6 +258,7 @@ video.media{width:min(520px,100%);height:auto}
   <section class="dock" id="callDock" aria-label="Voice call">
     <div class="dock-head"><span class="live"></span><b>Voice call</b><span class="meta" id="callMeta"></span></div>
     <div class="tiles" id="callTiles"></div>
+    <div class="callnote" id="callNote" role="alert"></div>
     <div class="dock-actions" id="callActions"></div>
   </section>
 
@@ -252,10 +279,10 @@ video.media{width:min(520px,100%);height:auto}
       <div class="pbody" id="emojiBody"></div>
     </div>
     <div class="pop picker gifpicker" id="gifPop">
-      <input class="psearch" id="gifSearch" placeholder="Search GIFs" autocomplete="off" aria-label="Search GIFs">
-      <div class="ptabs" id="gifTabs"></div>
+      <div class="gsearch"><span class="si" data-ico="search" data-size="16"></span><input class="psearch" id="gifSearch" placeholder="Search for GIFs" autocomplete="off" aria-label="Search for GIFs"><button class="gclear" id="gifClear" aria-label="Clear search" data-ico="x" data-size="15"></button></div>
+      <div class="ptabs cats" id="gifCats"></div>
       <div class="pbody" id="gifBody"></div>
-      <div class="gfoot" id="gifFoot"></div>
+      <div class="gfoot"><div class="gsrc" id="gifTabs"></div><span id="gifFoot"></span></div>
     </div>
     <input id="fileInput" type="file" accept="image/jpeg,image/png,image/gif,image/webp,image/avif,video/mp4,video/webm,video/quicktime">
     <button class="roundbtn" id="attach" data-popbtn title="More options" aria-label="More options" aria-haspopup="menu" aria-expanded="false" data-ico="plus"></button>
@@ -302,6 +329,9 @@ const $=id=>document.getElementById(id);
 /* ================= icons ================= */
 const ICONS={
   plus:'<path d="M12 5v14M5 12h14"/>',
+  search:'<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>',
+  star:'<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>',
+  x:'<path d="M6 6l12 12M18 6L6 18"/>',
   upload:'<path d="M12 16V4M7 9l5-5 5 5M5 20h14"/>',
   monitor:'<rect x="3" y="4" width="18" height="12" rx="2.5"/><path d="M8 20h8M12 16v4"/>',
   phone:'<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/>',
@@ -331,7 +361,7 @@ function toast(message){const el=$('toast');el.textContent=message;el.classList.
 function colorFor(name){let h=0;for(let i=0;i<name.length;i++)h=(h*31+name.charCodeAt(i))%360;return h}
 function paintPfp(el,name){const h=colorFor(name);el.textContent=initials(name);el.style.background='linear-gradient(145deg,hsl('+h+',52%,42%),hsl('+((h+42)%360)+',55%,24%))'}
 function initials(name){return Array.from(name).slice(0,2).join('')}
-function makePfp(name){const d=document.createElement('div');d.className='pfp';paintPfp(d,name);return d}
+function makePfp(name){const d=document.createElement('div');d.className='pfp';d.dataset.nick=name.toLowerCase();paintPfp(d,name);if(call.speakingNow.has(name.toLowerCase()))d.classList.add('speaking');return d}
 function fmtTime(t){return new Date(t).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})}
 function nearBottom(){return messagesEl.scrollHeight-messagesEl.scrollTop-messagesEl.clientHeight<130}
 function scrollDown(){messagesEl.scrollTop=messagesEl.scrollHeight}
@@ -453,51 +483,119 @@ function insertEmoji(e){
 }
 $('emojiSearch').addEventListener('input',renderEmoji);
 
-/* ================= GIF picker (GIPHY + Klipy + any GIF link) ================= */
-const gif={sources:[],loaded:false,tab:null,req:0,timer:null};
-async function gifOpen(){
-  if(!gif.loaded){
-    try{const r=await authGet('/gif/sources');const d=await r.json();gif.sources=d.sources||[]}catch{gif.sources=[]}
-    gif.loaded=true;
-    gif.tab=gif.sources.length>1?'all':(gif.sources[0]?gif.sources[0].id:'link');
-  }
-  const names=gif.sources.map(s=>s.label).join(' · ');
-  $('gifFoot').textContent=names?'GIFs via '+names:'';
-  renderGifTabs();gifSearch();
+/* ================= GIF picker (GIPHY + Klipy + any GIF link), Discord-style ================= */
+const GIF_CATS=[['trending','Trending'],['favorites','★ Favorites'],['Happy','Happy'],['Love','Love'],['LOL','LOL'],['Sad','Sad'],['Angry','Angry'],['Wow','Wow'],['Dance','Dance'],['Celebrate','Celebrate'],['Thumbs up','Thumbs up'],['Facepalm','Facepalm'],['Shrug','Shrug'],['Hello','Hello'],['Thank you','Thank you'],['Anime','Anime'],['Gaming','Gaming'],['Memes','Memes'],['Cats','Cats'],['Dogs','Dogs'],['Sports','Sports'],['Food','Food']];
+const gif={sources:[],loaded:false,tab:'all',cat:'trending',q:'',page:1,loading:false,done:false,req:0,timer:null,cols:null,heights:[0,0]};
+const gifFavs=()=>store.get('prochat.gifFavs',[]);
+const isFav=u=>gifFavs().some(f=>f.url===u);
+function toggleFav(it){
+  let f=gifFavs();
+  if(f.some(x=>x.url===it.url))f=f.filter(x=>x.url!==it.url);
+  else f.unshift({url:it.url,preview:it.preview,title:it.title,w:it.w,h:it.h,source:it.source});
+  store.set('prochat.gifFavs',f.slice(0,80));
 }
-function renderGifTabs(){
-  const tabs=$('gifTabs');tabs.innerHTML='';
+function gifIsFavView(){return !gif.q&&gif.cat==='favorites'}
+async function gifOpen(){
+  if(gif.loaded)return;
+  gif.loaded=true;
+  renderGifCats();buildMasonry();showSkeleton();
+  try{const r=await authGet('/gif/sources');const d=await r.json();gif.sources=d.sources||[]}catch{gif.sources=[]}
+  gif.tab=gif.sources.length>1?'all':(gif.sources[0]?gif.sources[0].id:'link');
+  $('gifFoot').textContent=gif.sources.length?'Powered by '+gif.sources.map(s=>s.label).join(' · '):'';
+  renderGifSrc();gifLoad(true);
+}
+function renderGifCats(){
+  const box=$('gifCats');box.innerHTML='';
+  GIF_CATS.forEach(([id,label])=>{
+    const b=document.createElement('button');b.className='ptab pill'+(!gif.q&&gif.cat===id?' active':'');b.textContent=label;
+    b.addEventListener('click',()=>{gif.cat=id;gif.q='';$('gifSearch').value='';$('gifClear').classList.remove('show');renderGifCats();gifLoad(true)});
+    box.appendChild(b);
+  });
+}
+function renderGifSrc(){
+  const box=$('gifTabs');box.innerHTML='';
   const defs=[];
   if(gif.sources.length>1)defs.push(['all','All']);
   gif.sources.forEach(s=>defs.push([s.id,s.label]));
-  defs.push(['link','Paste link']);
-  defs.forEach(([id,label])=>{const b=document.createElement('button');b.className='ptab'+(gif.tab===id?' active':'');b.textContent=label;b.addEventListener('click',()=>{gif.tab=id;renderGifTabs();gifSearch()});tabs.appendChild(b)});
-  $('gifSearch').style.display=gif.tab==='link'?'none':'';
+  defs.push(['link','Link']);
+  defs.forEach(([id,label])=>{
+    const b=document.createElement('button');b.textContent=label;b.className=gif.tab===id?'active':'';
+    b.addEventListener('click',()=>{gif.tab=id;renderGifSrc();gifLoad(true)});
+    box.appendChild(b);
+  });
 }
-function gifSearch(){
-  const body=$('gifBody');
-  if(gif.tab==='link'){
-    body.innerHTML='<div class="linkbox"><p>Paste a GIF link from GIPHY, Klipy or Imgur and press Send. You can also upload a GIF from your PC with the + button.</p><div class="linkrow"><input class="psearch" id="gifLink" placeholder="https://media.giphy.com/…/giphy.gif" autocomplete="off"><button class="pillbtn" id="gifLinkSend">Send</button></div></div>'+(gif.sources.length?'':'<div class="pempty" style="padding-top:8px"><div><b>GIF search is not set up yet</b>The server owner can turn it on by adding a GIPHY_API_KEY or KLIPY_API_KEY in Render.</div></div>');
-    const send=()=>{const v=$('gifLink').value.trim();if(!/^https:\/\//i.test(v)){toast('Paste a link that starts with https://');return}sendGif({url:v,title:'GIF'})};
-    $('gifLinkSend').addEventListener('click',send);$('gifLink').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();send()}});
-    return;
-  }
-  const id=++gif.req;const q=$('gifSearch').value.trim();
-  body.innerHTML='<div class="pempty">Loading GIFs…</div>';
-  authGet('/gif/search?source='+encodeURIComponent(gif.tab)+'&q='+encodeURIComponent(q)).then(r=>r.json().then(d=>({ok:r.ok,d}))).then(({ok,d})=>{
-    if(id!==gif.req)return;
-    if(!ok)throw new Error(d.error||'GIF search failed');
-    const items=d.items||[];
-    if(!items.length){
-      const bad=(d.errors||[]).length;
-      body.innerHTML='<div class="pempty"><div><b>'+(bad?'GIF source unavailable':'No GIFs found')+'</b>'+(bad?'The GIF provider did not respond. Try again in a moment.':'Try a different search.')+'</div></div>';return;
+function buildMasonry(){
+  const body=$('gifBody');body.innerHTML='';
+  const m=document.createElement('div');m.className='gmas';
+  const c1=document.createElement('div'),c2=document.createElement('div');c1.className='gcol';c2.className='gcol';
+  m.appendChild(c1);m.appendChild(c2);body.appendChild(m);
+  gif.cols=[c1,c2];gif.heights=[0,0];
+}
+function showSkeleton(){
+  const sk=document.createElement('div');sk.className='gsk';sk.id='gifSk';
+  [.7,1,1.2,.8,.9,1.1,.75,1].forEach(h=>{const d=document.createElement('div');d.style.aspectRatio='1/'+h;sk.appendChild(d)});
+  $('gifBody').appendChild(sk);
+}
+function clearSkeleton(){const s=$('gifSk');if(s)s.remove()}
+function addGifTile(it){
+  const ratio=it.w&&it.h?it.h/it.w:.75,c=gif.heights[0]<=gif.heights[1]?0:1;
+  gif.heights[c]+=ratio+.03;
+  const t=document.createElement('div');t.className='gb';t.tabIndex=0;t.setAttribute('role','button');t.title=it.title||'GIF';t.setAttribute('aria-label','Send GIF '+(it.title||''));
+  const im=document.createElement('img');im.loading='lazy';im.alt=it.title||'GIF';im.src=it.preview||it.url;if(it.w&&it.h)im.style.aspectRatio=it.w+'/'+it.h;
+  const f=document.createElement('button');f.className='gfav'+(isFav(it.url)?' on':'');f.innerHTML=ico('star',15);f.title='Add to favorites';f.setAttribute('aria-label','Add to favorites');
+  f.addEventListener('click',e=>{e.stopPropagation();toggleFav(it);f.classList.toggle('on',isFav(it.url));if(gifIsFavView()&&!isFav(it.url))t.remove()});
+  t.appendChild(im);t.appendChild(f);
+  t.addEventListener('click',()=>sendGif(it));
+  t.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();sendGif(it)}});
+  gif.cols[c].appendChild(t);
+}
+function showGifEmpty(err){
+  $('gifBody').innerHTML='<div class="pempty"><div><b>'+(err?'GIFs could not load':'No GIFs found')+'</b>'+(err?'The GIF provider did not respond. Try again in a moment.':'Try a different search.')+'</div></div>';
+}
+function renderLinkBox(){
+  const none=!gif.sources.length;
+  $('gifBody').innerHTML='<div class="linkbox"><p>Paste a GIF link from GIPHY, Klipy or Imgur and press Send. You can also upload a GIF from your PC with the + button.</p><div class="linkrow"><input class="psearch" id="gifLink" placeholder="https://media.giphy.com/…/giphy.gif" autocomplete="off"><button class="pillbtn" id="gifLinkSend">Send</button></div></div>'+(none?'<div class="pempty" style="padding-top:6px"><div><b>GIF search is not connected yet</b>Add GIPHY_API_KEY or KLIPY_API_KEY in Render under Environment, then redeploy.</div></div>':'');
+  const send=()=>{const v=$('gifLink').value.trim();if(!/^https:\/\//i.test(v)){toast('Paste a link that starts with https://');return}sendGif({url:v,title:'GIF'})};
+  $('gifLinkSend').addEventListener('click',send);
+  $('gifLink').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();send()}});
+}
+function gifLoad(reset){
+  const body=$('gifBody'),linkMode=gif.tab==='link';
+  if(!reset&&(linkMode||gifIsFavView()))return;
+  $('gifSearch').parentElement.style.display=linkMode?'none':'';$('gifCats').style.display=linkMode?'none':'';
+  if(reset){
+    gif.req++;gif.page=1;gif.done=false;gif.loading=false;body.scrollTop=0;
+    if(linkMode){renderLinkBox();return}
+    if(gifIsFavView()){
+      const favs=gifFavs();gif.done=true;
+      if(!favs.length){body.innerHTML='<div class="pempty"><div><b>No favorites yet</b>Tap the star on any GIF to keep it here.</div></div>';return}
+      buildMasonry();favs.forEach(addGifTile);return;
     }
-    body.innerHTML='';const g=document.createElement('div');g.className='ggrid';
-    items.forEach(it=>{const b=document.createElement('button');b.className='gb';b.title=it.title||'GIF';const im=document.createElement('img');im.loading='lazy';im.alt=it.title||'GIF';im.src=it.preview||it.url;if(it.w&&it.h)im.style.aspectRatio=it.w+'/'+it.h;b.appendChild(im);b.addEventListener('click',()=>sendGif(it));g.appendChild(b)});
-    body.appendChild(g);
-  }).catch(e=>{if(id===gif.req)body.innerHTML='<div class="pempty"><div><b>Could not load GIFs</b>'+(e.message||'')+'</div></div>'});
+    buildMasonry();showSkeleton();
+  }
+  if(gif.loading||gif.done)return;
+  gif.loading=true;const id=gif.req;
+  const query=gif.q||(gif.cat==='trending'?'':gif.cat);
+  authGet('/gif/search?source='+encodeURIComponent(gif.tab)+'&q='+encodeURIComponent(query)+'&page='+gif.page)
+    .then(r=>r.json().then(d=>({ok:r.ok,d})))
+    .then(({ok,d})=>{
+      if(id!==gif.req)return;
+      gif.loading=false;
+      if(!ok)throw new Error(d.error||'GIF search failed');
+      clearSkeleton();
+      const items=d.items||[];
+      if(!items.length){gif.done=true;if(gif.page===1)showGifEmpty((d.errors||[]).length>0);return}
+      items.forEach(addGifTile);gif.page++;
+      if(body.scrollHeight<=body.clientHeight+40)gifLoad(false); // first page too short to scroll: load the next one
+    })
+    .catch(e=>{if(id!==gif.req)return;gif.loading=false;clearSkeleton();if(gif.page===1)showGifEmpty(true)});
 }
-$('gifSearch').addEventListener('input',()=>{clearTimeout(gif.timer);gif.timer=setTimeout(gifSearch,380)});
+$('gifSearch').addEventListener('input',()=>{
+  const v=$('gifSearch').value.trim();$('gifClear').classList.toggle('show',!!v);
+  clearTimeout(gif.timer);gif.timer=setTimeout(()=>{gif.q=v;renderGifCats();gifLoad(true)},350);
+});
+$('gifClear').addEventListener('click',()=>{$('gifSearch').value='';$('gifClear').classList.remove('show');gif.q='';renderGifCats();gifLoad(true);$('gifSearch').focus()});
+$('gifBody').addEventListener('scroll',()=>{const b=$('gifBody');if(b.scrollTop+b.clientHeight>=b.scrollHeight-240)gifLoad(false)});
 async function sendGif(item){
   try{
     const r=await api('/send',{token:me.token,gif:{url:item.url,title:item.title||'GIF',source:item.source||''}});const d=await r.json();
@@ -666,7 +764,10 @@ function makeCallPeer(nick){
   callPeers.set(key,p);
   pc.onicecandidate=e=>{if(e.candidate)sendSignal(nick,{ch:'call',type:'candidate',candidate:e.candidate})};
   pc.ontrack=e=>attachRemote(p,e.streams&&e.streams[0]?e.streams[0]:new MediaStream([e.track]));
-  pc.onconnectionstatechange=()=>{if(pc.connectionState==='failed')retryPeer(p)};
+  pc.onconnectionstatechange=()=>{
+    if(pc.connectionState==='failed'){retryPeer(p);toast('Could not connect audio with '+nick+'. Their network may need a TURN relay (see README).')}
+    renderCall();
+  };
   return p;
 }
 function attachRemote(p,stream){
@@ -737,6 +838,26 @@ function toggleDeafen(){
   else{call.deafened=false;call.muted=call.listenOnly?true:call.mutedBeforeDeaf}
   callPeers.forEach(applyVolume);applyMicState();pushCallState();renderCall();
 }
+function micErrorText(err){
+  const n=err&&err.name;
+  if(!window.isSecureContext)return 'The microphone needs a secure (https) page.';
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)return 'This browser cannot use the microphone here. Open the site in Chrome, Edge, Firefox or Safari.';
+  if(n==='NotSupportedError')return 'This browser or page cannot use the microphone. Open the site in Chrome, Edge, Firefox or Safari over https.';
+  if(n==='NotAllowedError'||n==='SecurityError')return 'Microphone is blocked. Click the lock icon next to the address, allow Microphone, then press Retry.';
+  if(n==='NotFoundError'||n==='OverconstrainedError')return 'No microphone was found. Plug one in, then press Retry.';
+  if(n==='NotReadableError')return 'Another app is using your microphone. Close it, then press Retry.';
+  return 'The microphone could not start. Press Retry to try again.';
+}
+async function retryMic(){
+  if(!call.inCall||!call.listenOnly)return;
+  try{
+    call.micStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false});
+    call.micTrack=call.micStream.getAudioTracks()[0];
+  }catch(err){call.micError=micErrorText(err);toast(call.micError);renderCall();return}
+  call.listenOnly=false;call.micError='';call.muted=false;call.deafened=false;
+  startMeters();pushCallState();renderCall();
+  for(const pt of call.participants){if(pt.nick.toLowerCase()!==meKey())callOffer(pt.nick).catch(()=>{})}
+}
 async function joinCall(){
   if(call.inCall||call.joining)return;
   call.joining=true;audioCtx();renderCall();
@@ -745,9 +866,10 @@ async function joinCall(){
     if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw new Error('no mic api');
     call.micStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false});
     call.micTrack=call.micStream.getAudioTracks()[0];
-  }catch{
+  }catch(err){
     call.micStream=null;call.micTrack=null;call.listenOnly=true;
-    toast('Microphone is blocked or unavailable. You joined as a listener.');
+    call.micError=micErrorText(err);
+    toast(call.micError);
   }
   call.inCall=true;call.muted=call.listenOnly;call.deafened=false;call.mutedBeforeDeaf=false;call.joinedAt=Date.now();
   try{
@@ -766,7 +888,7 @@ function cleanupCallLocal(){
   for(const k of [...callPeers.keys()])closeCallPeer(k);
   if(call.meter){clearInterval(call.meter);call.meter=null}
   if(call.micStream)call.micStream.getTracks().forEach(t=>t.stop());
-  call.micStream=null;call.micTrack=null;call.localAn=null;call.inCall=false;call.muted=false;call.deafened=false;call.speakingNow.clear();
+  call.micStream=null;call.micTrack=null;call.localAn=null;call.listenOnly=false;call.micError='';call.inCall=false;call.muted=false;call.deafened=false;call.speakingNow.clear();
   renderCall();
 }
 async function leaveCall(){
@@ -791,6 +913,12 @@ function onCallEvent(d){
   renderCall();
 }
 
+/* browsers may pause call audio until the page is tapped: resume it on any interaction */
+document.addEventListener('pointerdown',()=>{
+  if(!call.inCall)return;
+  audioCtx();callPeers.forEach(p=>{if(p.audio&&p.audio.paused)p.audio.play().catch(()=>{})});
+},true);
+
 /* speaking detection */
 function levelOf(an){const b=new Uint8Array(an.fftSize);an.getByteTimeDomainData(b);let s=0;for(let i=0;i<b.length;i++){const v=(b[i]-128)/128;s+=v*v}return Math.sqrt(s/b.length)}
 function startMeters(){
@@ -801,9 +929,9 @@ function startMeters(){
 }
 function meterTick(){
   const now=Date.now(),speaking=new Set();
-  if(call.localAn&&!call.muted&&!call.deafened&&levelOf(call.localAn)>0.02)speaking.add(meKey());
+  if(call.localAn&&!call.muted&&!call.deafened&&levelOf(call.localAn)>0.012)speaking.add(meKey());
   callPeers.forEach(p=>{
-    if(p.an){if(levelOf(p.an)>0.015)p.hold=now+260;if(now<p.hold)speaking.add(p.key)}
+    if(p.an){if(levelOf(p.an)>0.01)p.hold=now+260;if(now<p.hold)speaking.add(p.key)}
   });
   // short hold on my own indicator too
   if(speaking.has(meKey()))call.localHold=now+260;else if(call.localHold&&now<call.localHold)speaking.add(meKey());
@@ -812,6 +940,7 @@ function meterTick(){
   if(changed){
     call.speakingNow=speaking;
     document.querySelectorAll('#callTiles .tile').forEach(t=>t.classList.toggle('speaking',speaking.has(t.dataset.key)));
+    document.querySelectorAll('.row .pfp, #mePfp').forEach(el=>{const k=el.id==='mePfp'?meKey():el.dataset.nick;el.classList.toggle('speaking',speaking.has(k))});
   }
 }
 
@@ -825,6 +954,15 @@ setInterval(updateCallMeta,1000);
 function cbtn(cls,icon,label,handler,disabled){
   const b=document.createElement('button');b.className='cbtn'+(cls?' '+cls:'');b.innerHTML=ico(icon,20);b.title=label;b.setAttribute('aria-label',label);
   if(disabled)b.disabled=true;b.addEventListener('click',handler);return b;
+}
+function peerStatus(key){
+  const p=callPeers.get(key);
+  if(!p)return 'connecting…';
+  const s=p.pc.connectionState;
+  if(s==='connected')return '';
+  if(s==='failed')return 'no audio';
+  if(s==='disconnected')return 'reconnecting…';
+  return 'connecting…';
 }
 function renderCall(){
   const dock=$('callDock');
@@ -842,9 +980,17 @@ function renderCall(){
     if(deaf||muted){const bd=document.createElement('span');bd.className='badge';bd.innerHTML=ico(deaf?'headoff':'micoff',13);bd.title=deaf?'Deafened':'Muted';av.appendChild(bd)}
     const nm=document.createElement('div');nm.className='tname';nm.textContent=p.nick;nm.title=p.nick;
     t.appendChild(av);t.appendChild(nm);
+    const st=!mine&&call.inCall?peerStatus(key):'';
+    if(st){const sd=document.createElement('div');sd.className='tstat'+(st==='no audio'?' bad':'');sd.textContent=st;t.appendChild(sd)}
     if(!mine)bindContext(t,p.nick);
     tiles.appendChild(t);
   });
+  const note=$('callNote');note.innerHTML='';
+  if(call.inCall&&call.listenOnly){
+    const sp=document.createElement('span');sp.textContent=call.micError||'Your microphone is off, so others cannot hear you.';
+    const rb=document.createElement('button');rb.className='pillbtn';rb.textContent='Retry';rb.addEventListener('click',retryMic);
+    note.appendChild(sp);note.appendChild(rb);note.classList.add('show');
+  }else note.classList.remove('show');
   const act=$('callActions');act.innerHTML='';
   if(call.inCall){
     act.appendChild(cbtn(call.muted&&!call.deafened?'off':'',call.muted?'micoff':'mic',call.listenOnly?'No microphone':(call.muted?'Unmute':'Mute'),toggleMute,call.listenOnly));

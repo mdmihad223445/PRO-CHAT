@@ -740,6 +740,10 @@ const server = http.createServer(async (req, res) => {
 
 server.listen(PORT, HOST, () => {
   console.log(`PRO CHAT running on ${HOST}:${PORT}`);
+  const gs = gifSources().map(s => s.label);
+  console.log(gs.length
+    ? `GIF sources enabled: ${gs.join(', ')}`
+    : 'GIF sources: none (set GIPHY_API_KEY and/or KLIPY_API_KEY in the Environment tab, then redeploy)');
 });
 
 function shutdown() {
