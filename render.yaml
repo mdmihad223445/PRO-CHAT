@@ -13,6 +13,18 @@ services:
         generateValue: true
       - key: UPLOAD_DIR
         value: /var/data/uploads
+      # GIF search sources (add one or both; free keys from developers.giphy.com and klipy.com)
+      - key: GIPHY_API_KEY
+        sync: false
+      - key: KLIPY_API_KEY
+        sync: false
+      # Optional TURN relay so voice calls work on strict networks (see README)
+      - key: TURN_URLS
+        sync: false
+      - key: TURN_USERNAME
+        sync: false
+      - key: TURN_CREDENTIAL
+        sync: false
     disk:
       name: pro-chat-uploads
       mountPath: /var/data
