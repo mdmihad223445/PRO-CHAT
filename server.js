@@ -437,6 +437,70 @@ function iceServers() {
   return servers;
 }
 
+// ---------- TURN relay (so voice calls work between different networks / phones on mobile data) ----------
+function postJson(urlStr, body, headers) {
+  return new Promise((resolve, reject) => {
+    const data = JSON.stringify(body);
+    const req = https.request(urlStr, {
+      method: 'POST',
+      headers: Object.assign({ 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(data), 'User-Agent': 'pro-chat/2.2' }, headers || {})
+    }, r => {
+      let out = '';
+      r.setEncoding('utf8');
+      r.on('data', c => { out += c; if (out.length > 1e6) req.destroy(new Error('response too large')); });
+      r.on('end', () => {
+        if (r.statusCode < 200 || r.statusCode >= 300) return reject(new Error('HTTP ' + r.statusCode));
+        try { resolve(JSON.parse(out)); } catch (e) { reject(e); }
+      });
+    });
+    req.setTimeout(8000, () => req.destroy(new Error('timeout')));
+    req.on('error', reject);
+    req.end(data);
+  });
+}
+
+const CF_TURN_KEY_ID = process.env.CF_TURN_KEY_ID || '';
+const CF_TURN_API_TOKEN = process.env.CF_TURN_API_TOKEN || '';
+const METERED_APP = (process.env.METERED_APP || '').replace(/\.metered\.live.*$/i, '').replace(/^https?:\/\//i, '');
+const METERED_API_KEY = process.env.METERED_API_KEY || '';
+let iceCache = { t: 0, servers: null };
+
+function turnSourceName() {
+  const names = [];
+  if ((process.env.TURN_URLS || '').trim() && process.env.TURN_USERNAME && process.env.TURN_CREDENTIAL) names.push('manual TURN');
+  if (CF_TURN_KEY_ID && CF_TURN_API_TOKEN) names.push('Cloudflare TURN');
+  if (METERED_APP && METERED_API_KEY) names.push('Metered TURN');
+  return names;
+}
+
+async function buildIceServers() {
+  const SIX_HOURS = 6 * 3600 * 1000;
+  if (iceCache.servers && Date.now() - iceCache.t < SIX_HOURS) return iceCache.servers;
+  let servers = iceServers();
+  let failed = false;
+  if (CF_TURN_KEY_ID && CF_TURN_API_TOKEN) {
+    try {
+      const r = await postJson(
+        `https://rtc.live.cloudflare.com/v1/turn/keys/${encodeURIComponent(CF_TURN_KEY_ID)}/credentials/generate-ice-servers`,
+        { ttl: 86400 },
+        { Authorization: 'Bearer ' + CF_TURN_API_TOKEN }
+      );
+      if (r && Array.isArray(r.iceServers)) servers = servers.concat(r.iceServers.filter(x => x && x.urls));
+      else failed = true;
+    } catch (e) { failed = true; console.warn('Cloudflare TURN credentials failed:', e.message); }
+  }
+  if (METERED_APP && METERED_API_KEY) {
+    try {
+      const j = await fetchJson(`https://${encodeURIComponent(METERED_APP)}.metered.live/api/v1/turn/credentials?apiKey=${encodeURIComponent(METERED_API_KEY)}`);
+      if (Array.isArray(j)) servers = servers.concat(j.filter(x => x && x.urls));
+      else failed = true;
+    } catch (e) { failed = true; console.warn('Metered TURN credentials failed:', e.message); }
+  }
+  // on a failure, try again in a minute instead of waiting six hours
+  iceCache = { t: failed ? Date.now() - SIX_HOURS + 60000 : Date.now(), servers };
+  return servers;
+}
+
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
   const pathname = url.pathname;
@@ -593,7 +657,7 @@ const server = http.createServer(async (req, res) => {
 
   if (req.method === 'GET' && pathname === '/ice') {
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
-    return res.end(JSON.stringify({ iceServers: iceServers() }));
+    return res.end(JSON.stringify({ iceServers: await buildIceServers() }));
   }
 
   if (req.method === 'GET' && pathname === '/gif/sources') {
@@ -744,6 +808,10 @@ server.listen(PORT, HOST, () => {
   console.log(gs.length
     ? `GIF sources enabled: ${gs.join(', ')}`
     : 'GIF sources: none (set GIPHY_API_KEY and/or KLIPY_API_KEY in the Environment tab, then redeploy)');
+  const ts = turnSourceName();
+  console.log(ts.length
+    ? `Voice relay (TURN) enabled: ${ts.join(', ')}`
+    : 'Voice relay (TURN): none. Calls between different networks may fail (see README: CF_TURN_KEY_ID / CF_TURN_API_TOKEN).');
 });
 
 function shutdown() {

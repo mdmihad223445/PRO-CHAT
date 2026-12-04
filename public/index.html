@@ -500,7 +500,7 @@ async function gifOpen(){
   gif.loaded=true;
   renderGifCats();buildMasonry();showSkeleton();
   try{const r=await authGet('/gif/sources');const d=await r.json();gif.sources=d.sources||[]}catch{gif.sources=[]}
-  gif.tab=gif.sources.length>1?'all':(gif.sources[0]?gif.sources[0].id:'link');
+  gif.tab=gif.sources.length>1?'all':(gif.sources[0]?gif.sources[0].id:'all');
   $('gifFoot').textContent=gif.sources.length?'Powered by '+gif.sources.map(s=>s.label).join(' · '):'';
   renderGifSrc();gifLoad(true);
 }
@@ -517,6 +517,7 @@ function renderGifSrc(){
   const defs=[];
   if(gif.sources.length>1)defs.push(['all','All']);
   gif.sources.forEach(s=>defs.push([s.id,s.label]));
+  if(!gif.sources.length&&gif.tab!=='link')gif.tab='all';
   defs.push(['link','Link']);
   defs.forEach(([id,label])=>{
     const b=document.createElement('button');b.textContent=label;b.className=gif.tab===id?'active':'';
@@ -550,11 +551,12 @@ function addGifTile(it){
   gif.cols[c].appendChild(t);
 }
 function showGifEmpty(err){
+  if(!gif.sources.length){$('gifBody').innerHTML='<div class="pempty"><div><b>GIF search is unavailable</b>Use the Link tab to paste a GIF link, or upload a GIF with +.</div></div>';return}
   $('gifBody').innerHTML='<div class="pempty"><div><b>'+(err?'GIFs could not load':'No GIFs found')+'</b>'+(err?'The GIF provider did not respond. Try again in a moment.':'Try a different search.')+'</div></div>';
 }
 function renderLinkBox(){
   const none=!gif.sources.length;
-  $('gifBody').innerHTML='<div class="linkbox"><p>Paste a GIF link from GIPHY, Klipy or Imgur and press Send. You can also upload a GIF from your PC with the + button.</p><div class="linkrow"><input class="psearch" id="gifLink" placeholder="https://media.giphy.com/…/giphy.gif" autocomplete="off"><button class="pillbtn" id="gifLinkSend">Send</button></div></div>'+(none?'<div class="pempty" style="padding-top:6px"><div><b>GIF search is not connected yet</b>Add GIPHY_API_KEY or KLIPY_API_KEY in Render under Environment, then redeploy.</div></div>':'');
+  $('gifBody').innerHTML='<div class="linkbox"><p>Paste a GIF link from GIPHY, Klipy or Imgur and press Send. You can also upload a GIF from your PC with the + button.</p><div class="linkrow"><input class="psearch" id="gifLink" placeholder="Paste a GIF link" autocomplete="off"><button class="pillbtn" id="gifLinkSend">Send</button></div></div>'+(none?'<div class="pempty" style="padding-top:6px"><div><b>GIF search is not connected yet</b>Add GIPHY_API_KEY or KLIPY_API_KEY in Render under Environment, then redeploy.</div></div>':'');
   const send=()=>{const v=$('gifLink').value.trim();if(!/^https:\/\//i.test(v)){toast('Paste a link that starts with https://');return}sendGif({url:v,title:'GIF'})};
   $('gifLinkSend').addEventListener('click',send);
   $('gifLink').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();send()}});
@@ -754,8 +756,12 @@ function setVol(nick,v,m){const all=volStore();all[nick.toLowerCase()]={v,m};sto
 function applyVolume(p){
   const v=getVol(p.nick);
   const g=(call.deafened||v.m)?0:v.v;
-  if(p.gain)p.gain.gain.value=g;
-  else if(p.audio){p.audio.muted=g===0;p.audio.volume=Math.min(1,g)}
+  if(!p.audio)return;
+  if(g>1&&actx&&p.src){ // boost above 100% through WebAudio
+    try{if(!p.gain){p.gain=actx.createGain();p.src.connect(p.gain);p.gain.connect(actx.destination)}p.gain.gain.value=g;p.audio.muted=true;return}catch{}
+  }
+  if(p.gain)p.gain.gain.value=0;
+  p.audio.muted=g===0;try{p.audio.volume=Math.min(1,g)}catch{}
 }
 function makeCallPeer(nick){
   const key=nick.toLowerCase();let p=callPeers.get(key);if(p)return p;
@@ -771,25 +777,27 @@ function makeCallPeer(nick){
   return p;
 }
 function attachRemote(p,stream){
-  if(!p.audio){p.audio=new Audio();p.audio.autoplay=true;p.audio.playsInline=true}
-  p.audio.srcObject=stream;
+  if(!p.audio){p.audio=document.createElement('audio');p.audio.autoplay=true;p.audio.playsInline=true;p.audio.setAttribute('playsinline','');p.audio.style.cssText='position:fixed;width:1px;height:1px;opacity:0;pointer-events:none';document.body.appendChild(p.audio)}
+  p.audio.srcObject=stream; // sound plays through the element (most reliable, incl. phones)
   const c=audioCtx();
   if(c){
     try{
-      p.audio.muted=true; // the element only keeps the stream alive; sound goes through WebAudio so volume can go above 100%
       if(p.src)p.src.disconnect();
-      p.src=c.createMediaStreamSource(stream);p.gain=c.createGain();p.an=c.createAnalyser();p.an.fftSize=256;
-      p.src.connect(p.gain);p.gain.connect(c.destination);p.src.connect(p.an);
-    }catch{p.gain=null;p.an=null;p.audio.muted=false}
+      if(p.gain){try{p.gain.disconnect()}catch{}p.gain=null}
+      p.src=c.createMediaStreamSource(stream);p.an=c.createAnalyser();p.an.fftSize=256;p.src.connect(p.an); // meter only
+    }catch{p.an=null;p.src=null}
   }
   applyVolume(p);
-  p.audio.play().catch(()=>{});
+  const go=()=>{const r=p.audio.play();if(r&&r.catch)r.catch(()=>{})};go();
+  if(c&&c.state==='suspended')c.resume().catch(()=>{});
+  if(!p.unlock){p.unlock=()=>{go();const cc=audioCtx();if(cc&&cc.state==='suspended')cc.resume().catch(()=>{})};document.addEventListener('pointerdown',p.unlock,{once:true})}
 }
 function closeCallPeer(key){
   const p=callPeers.get(key);if(!p)return;
   try{p.pc.ontrack=null;p.pc.onicecandidate=null;p.pc.onconnectionstatechange=null;p.pc.close()}catch{}
   try{if(p.src)p.src.disconnect();if(p.gain)p.gain.disconnect()}catch{}
-  if(p.audio){p.audio.srcObject=null}
+  if(p.audio){p.audio.srcObject=null;try{p.audio.remove()}catch{}}
+  if(p.unlock)document.removeEventListener('pointerdown',p.unlock);
   callPeers.delete(key);
 }
 function addLocalTo(pc){
@@ -828,7 +836,8 @@ async function handleCallSignal(from,p){
 function pushCallState(){if(call.inCall)api('/call/state',{token:me.token,muted:call.muted,deafened:call.deafened}).catch(()=>{})}
 function applyMicState(){if(call.micTrack)call.micTrack.enabled=!call.muted&&!call.deafened}
 function toggleMute(){
-  if(!call.inCall||call.listenOnly)return;
+  if(!call.inCall)return;
+  if(call.listenOnly){retryMic();return}
   if(call.deafened){call.deafened=false;call.muted=false;callPeers.forEach(applyVolume)}else call.muted=!call.muted;
   applyMicState();pushCallState();renderCall();
 }
@@ -838,6 +847,7 @@ function toggleDeafen(){
   else{call.deafened=false;call.muted=call.listenOnly?true:call.mutedBeforeDeaf}
   callPeers.forEach(applyVolume);applyMicState();pushCallState();renderCall();
 }
+function showMicNote(){call.noteUntil=Date.now()+3000;renderCall()}
 function micErrorText(err){
   const n=err&&err.name;
   if(!window.isSecureContext)return 'The microphone needs a secure (https) page.';
@@ -853,7 +863,7 @@ async function retryMic(){
   try{
     call.micStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false});
     call.micTrack=call.micStream.getAudioTracks()[0];
-  }catch(err){call.micError=micErrorText(err);toast(call.micError);renderCall();return}
+  }catch(err){call.micError=micErrorText(err);showMicNote();return}
   call.listenOnly=false;call.micError='';call.muted=false;call.deafened=false;
   startMeters();pushCallState();renderCall();
   for(const pt of call.participants){if(pt.nick.toLowerCase()!==meKey())callOffer(pt.nick).catch(()=>{})}
@@ -868,8 +878,7 @@ async function joinCall(){
     call.micTrack=call.micStream.getAudioTracks()[0];
   }catch(err){
     call.micStream=null;call.micTrack=null;call.listenOnly=true;
-    call.micError=micErrorText(err);
-    toast(call.micError);
+    call.micError=micErrorText(err);call.noteUntil=Date.now()+3000;
   }
   call.inCall=true;call.muted=call.listenOnly;call.deafened=false;call.mutedBeforeDeaf=false;call.joinedAt=Date.now();
   try{
@@ -986,14 +995,15 @@ function renderCall(){
     tiles.appendChild(t);
   });
   const note=$('callNote');note.innerHTML='';
-  if(call.inCall&&call.listenOnly){
+  if(call.inCall&&call.listenOnly&&Date.now()<(call.noteUntil||0)){
+    clearTimeout(call.noteTimer);call.noteTimer=setTimeout(renderCall,Math.max(50,call.noteUntil-Date.now()+50));
     const sp=document.createElement('span');sp.textContent=call.micError||'Your microphone is off, so others cannot hear you.';
     const rb=document.createElement('button');rb.className='pillbtn';rb.textContent='Retry';rb.addEventListener('click',retryMic);
     note.appendChild(sp);note.appendChild(rb);note.classList.add('show');
   }else note.classList.remove('show');
   const act=$('callActions');act.innerHTML='';
   if(call.inCall){
-    act.appendChild(cbtn(call.muted&&!call.deafened?'off':'',call.muted?'micoff':'mic',call.listenOnly?'No microphone':(call.muted?'Unmute':'Mute'),toggleMute,call.listenOnly));
+    act.appendChild(cbtn(call.muted&&!call.deafened?'off':'',call.muted?'micoff':'mic',call.listenOnly?'Enable microphone':(call.muted?'Unmute':'Mute'),toggleMute));
     act.appendChild(cbtn(call.deafened?'off':'',call.deafened?'headoff':'head',call.deafened?'Undeafen':'Deafen',toggleDeafen));
     act.appendChild(cbtn(isSharing?'on':'','monitor',isSharing?'Stop sharing':'Share your screen',toggleShare));
     const lv=cbtn('leave','phone','Leave call',leaveCall);lv.firstChild.style.transform='rotate(135deg)';act.appendChild(lv);
