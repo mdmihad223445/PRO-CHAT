@@ -72,7 +72,12 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
 
 /* ---------- screen share ---------- */
 #shareBanner{display:none;align-items:center;gap:12px;margin:12px 14px 0;padding:10px 14px;border:1px solid var(--line);border-radius:16px;background:var(--s1);font-size:13px;flex-shrink:0}
-#shareBanner.show{display:flex}
+#shareBanner.show{display:flex;flex-wrap:wrap}
+#shareBanner #shareStatus{flex:1;min-width:0}
+.prevwrap{position:relative;flex-basis:100%;max-width:420px;border-radius:12px;overflow:hidden;background:#000;border:1px solid var(--line2)}
+.prevwrap.hide{display:none}
+#sharePrev{display:block;width:100%;max-height:236px;object-fit:contain;background:#000;pointer-events:none}
+.prevtag{position:absolute;left:8px;top:8px;padding:3px 8px;border-radius:999px;background:rgba(0,0,0,.65);font-size:11px;font-weight:600}
 #shareBanner .live{background:var(--danger);animation:none}
 #shareStatus{flex:1;color:#d9d9de;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pillbtn{border:1px solid var(--line2);background:#131315;color:#fff;border-radius:999px;padding:7px 14px;font-size:12px;font-weight:650}
@@ -279,7 +284,7 @@ img.media{content-visibility:auto}
     <div class="dock-actions" id="callActions"></div>
   </section>
 
-  <div id="shareBanner"><span class="live"></span><span id="shareStatus">Screen sharing is off</span><button class="pillbtn danger" id="shareStop">Stop sharing</button></div>
+  <div id="shareBanner"><span class="live"></span><span id="shareStatus">Screen sharing is off</span><button class="pillbtn" id="sharePrevBtn" type="button">Hide preview</button><button class="pillbtn danger" id="shareStop">Stop sharing</button><div class="prevwrap" id="prevWrap"><video id="sharePrev" autoplay playsinline muted></video><span class="prevtag">Your preview</span></div></div>
   <div id="screenPanel"><video id="screenVideo" autoplay playsinline controls></video><div class="screen-caption" id="screenCaption"></div></div>
 
   <div id="messages"></div>
@@ -723,8 +728,12 @@ async function startWatching(owner){
 }
 function renderShareBanner(){
   $('shareBanner').classList.toggle('show',isSharing);
+  const pv=$('sharePrev');
+  if(isSharing&&localStream){if(pv.srcObject!==localStream){pv.srcObject=localStream;const p=pv.play();if(p&&p.catch)p.catch(()=>{})}}
+  else if(pv.srcObject){pv.srcObject=null}
   renderCall();
 }
+$('sharePrevBtn').addEventListener('click',()=>{const w=$('prevWrap');const hid=w.classList.toggle('hide');$('sharePrevBtn').textContent=hid?'Show preview':'Hide preview'});
 function onScreenEvent(data){
   if(!data.active){
     if(shareOwner&&(!data.owner||shareOwner.toLowerCase()===data.owner.toLowerCase())){closeAllPeers();shareOwner=null}
