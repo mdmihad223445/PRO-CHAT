@@ -242,6 +242,23 @@ video.media{width:min(520px,100%);height:auto}
   .egrid{grid-template-columns:repeat(7,1fr)}.tiles{gap:14px}.text.jumbo{font-size:38px}
   .dock{margin:10px 10px 0;padding:12px}
 }
+/* stickers, skin tones, touch smoothness */
+.gseg{display:flex;gap:4px;padding:3px;margin-bottom:8px;border-radius:12px;background:#0c0c0e;border:1px solid var(--line);flex-shrink:0}
+.gseg button{flex:1;border:0;border-radius:9px;padding:7px 0;background:transparent;color:#a0a0a8;font:600 13px/1 inherit;font-family:inherit;cursor:pointer}
+.gseg button.active{background:#1c1c20;color:#fff}
+.bubble.stk{background:transparent;border-color:transparent;padding:2px 4px}
+.bubble.stk .time,.bubble.stk .name{padding-left:2px}
+.media.sticker{max-height:170px;max-width:170px;background:transparent;border-radius:0;object-fit:contain}
+.gbody-st .gb{background:repeating-conic-gradient(#17171a 0 25%,#111113 0 50%) 0 0/16px 16px}
+.gbody-st .gb img{background:transparent}
+.etone{display:flex;gap:6px;align-items:center;padding:2px 2px 8px}
+.etone button{width:26px;height:26px;border-radius:50%;border:2px solid transparent;background:#17171a;font-size:14px;line-height:1;cursor:pointer;display:grid;place-items:center;padding:0}
+.etone button.active{border-color:var(--live)}
+html{-webkit-text-size-adjust:100%}
+button,.gb,.eb,.ptab{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+#messages,.pbody{overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.bubble,.row{contain:layout style}
+img.media{content-visibility:auto}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 </style>
 </head>
@@ -279,6 +296,7 @@ video.media{width:min(520px,100%);height:auto}
       <div class="pbody" id="emojiBody"></div>
     </div>
     <div class="pop picker gifpicker" id="gifPop">
+      <div class="gseg" id="gifSeg"><button class="active" data-k="gif">GIFs</button><button data-k="sticker">Stickers</button></div>
       <div class="gsearch"><span class="si" data-ico="search" data-size="16"></span><input class="psearch" id="gifSearch" placeholder="Search for GIFs" autocomplete="off" aria-label="Search for GIFs"><button class="gclear" id="gifClear" aria-label="Clear search" data-ico="x" data-size="15"></button></div>
       <div class="ptabs cats" id="gifCats"></div>
       <div class="pbody" id="gifBody"></div>
@@ -381,13 +399,13 @@ function addMessage(m){
   else{
     const mine=m.nick.toLowerCase()===me.nick.toLowerCase();
     const row=document.createElement('div');row.className='row'+(mine?' me':'');row.appendChild(makePfp(m.nick));
-    const b=document.createElement('div');b.className='bubble';
+    const b=document.createElement('div');b.className='bubble'+(m.media&&m.media.sticker?' stk':'');
     const n=document.createElement('div');n.className='name';n.textContent=m.nick;b.appendChild(n);
     if(m.media){
       let media;
-      if(m.media.type==='image'){media=document.createElement('img');media.alt=m.media.gif?'GIF shared by '+m.nick:'Image shared by '+m.nick;media.loading='lazy';media.addEventListener('click',()=>openLightbox(m.media.url))}
+      if(m.media.type==='image'){media=document.createElement('img');media.alt=m.media.sticker?'Sticker from '+m.nick:m.media.gif?'GIF shared by '+m.nick:'Image shared by '+m.nick;media.loading='lazy';media.addEventListener('click',()=>openLightbox(m.media.url))}
       else{media=document.createElement('video');media.controls=true;media.playsInline=true;media.preload='metadata'}
-      media.className='media'+(m.media.gif?' gif':'');media.src=m.media.url;
+      media.className='media'+(m.media.gif?' gif':'')+(m.media.sticker?' sticker':'');media.src=m.media.url;
       media.addEventListener('load',()=>{if(stick)scrollDown()});media.addEventListener('loadedmetadata',()=>{if(stick)scrollDown()});
       if(m.media.type==='image')media.addEventListener('error',()=>{const g=document.createElement('div');g.className='media-name';g.textContent=m.media.gif?'This GIF is unavailable':'This image is unavailable';if(media.parentNode)media.replaceWith(g)});
       b.appendChild(media);
@@ -451,6 +469,13 @@ const EMOJI_CATS=[
 ];
 const EMOJI=[];EMOJI_CATS.forEach(([cat,,list])=>list.split(';').forEach(e=>{const i=e.indexOf(' ');EMOJI.push({c:cat,e:i<0?e:e.slice(0,i),k:(i<0?'':e.slice(i+1))+' '+cat})}));
 let emojiTab='recent';
+const TONES=['','\u{1F3FB}','\u{1F3FC}','\u{1F3FD}','\u{1F3FE}','\u{1F3FF}'];
+const toneIdx=()=>{const n=Number(store.get('prochat.tone',0));return n>=0&&n<6?n:0};
+function toned(e){
+  const t=TONES[toneIdx()];if(!t)return e;
+  const base=e.replace(/\uFE0F/g,'');
+  try{return /^\p{Emoji_Modifier_Base}$/u.test(base)?base+t:e}catch{return e}
+}
 function recentEmoji(){return store.get('prochat.emoji',[])}
 function pushRecent(e){const r=recentEmoji().filter(x=>x!==e);r.unshift(e);store.set('prochat.emoji',r.slice(0,24))}
 function renderEmoji(){
@@ -459,7 +484,10 @@ function renderEmoji(){
   const defs=[['recent','🕘'],...EMOJI_CATS.map(c=>[c[0],c[1]])];
   defs.forEach(([id,icon])=>{const b=document.createElement('button');b.className='ptab'+(!q&&emojiTab===id?' active':'');b.textContent=icon;b.title=id;b.setAttribute('aria-label',id);b.style.fontSize='15px';b.addEventListener('click',()=>{emojiTab=id;$('emojiSearch').value='';renderEmoji();body.scrollTop=0});tabs.appendChild(b)});
   body.innerHTML='';
-  const grid=(list)=>{const g=document.createElement('div');g.className='egrid';list.forEach(e=>{const b=document.createElement('button');b.className='eb';b.textContent=e;b.addEventListener('click',()=>insertEmoji(e));g.appendChild(b)});return g};
+  const grid=(list,raw)=>{const g=document.createElement('div');g.className='egrid';list.forEach(e0=>{const e=raw?e0:toned(e0);const b=document.createElement('button');b.className='eb';b.textContent=e;b.addEventListener('click',()=>insertEmoji(e));g.appendChild(b)});return g};
+  const tb=document.createElement('div');tb.className='etone';tb.setAttribute('aria-label','Skin tone');
+  TONES.forEach((t,i)=>{const b=document.createElement('button');b.textContent='\u270B'+t;b.title=i?'Skin tone '+i:'Default';b.setAttribute('aria-label',b.title);b.className=toneIdx()===i?'active':'';b.addEventListener('click',()=>{store.set('prochat.tone',i);renderEmoji()});tb.appendChild(b)});
+  body.appendChild(tb);
   if(q){
     const hits=EMOJI.filter(x=>x.k.includes(q)).map(x=>x.e);
     if(!hits.length){body.innerHTML='<div class="pempty"><div><b>No emoji found</b>Try another word, like “happy” or “fire”.</div></div>';return}
@@ -468,7 +496,7 @@ function renderEmoji(){
   if(emojiTab==='recent'){
     const r=recentEmoji();
     if(!r.length){emojiTab='smileys';renderEmoji();return}
-    const l=document.createElement('div');l.className='elabel';l.textContent='Recently used';body.appendChild(l);body.appendChild(grid(r));
+    const l=document.createElement('div');l.className='elabel';l.textContent='Recently used';body.appendChild(l);body.appendChild(grid(r,true));
   }else{
     const l=document.createElement('div');l.className='elabel';l.textContent=emojiTab;body.appendChild(l);
     body.appendChild(grid(EMOJI.filter(x=>x.c===emojiTab).map(x=>x.e)));
@@ -485,13 +513,13 @@ $('emojiSearch').addEventListener('input',renderEmoji);
 
 /* ================= GIF picker (GIPHY + Klipy + any GIF link), Discord-style ================= */
 const GIF_CATS=[['trending','Trending'],['favorites','★ Favorites'],['Happy','Happy'],['Love','Love'],['LOL','LOL'],['Sad','Sad'],['Angry','Angry'],['Wow','Wow'],['Dance','Dance'],['Celebrate','Celebrate'],['Thumbs up','Thumbs up'],['Facepalm','Facepalm'],['Shrug','Shrug'],['Hello','Hello'],['Thank you','Thank you'],['Anime','Anime'],['Gaming','Gaming'],['Memes','Memes'],['Cats','Cats'],['Dogs','Dogs'],['Sports','Sports'],['Food','Food']];
-const gif={sources:[],loaded:false,tab:'all',cat:'trending',q:'',page:1,loading:false,done:false,req:0,timer:null,cols:null,heights:[0,0]};
+const gif={kind:'gif',sources:[],loaded:false,tab:'all',cat:'trending',q:'',page:1,loading:false,done:false,req:0,timer:null,cols:null,heights:[0,0]};
 const gifFavs=()=>store.get('prochat.gifFavs',[]);
 const isFav=u=>gifFavs().some(f=>f.url===u);
 function toggleFav(it){
   let f=gifFavs();
   if(f.some(x=>x.url===it.url))f=f.filter(x=>x.url!==it.url);
-  else f.unshift({url:it.url,preview:it.preview,title:it.title,w:it.w,h:it.h,source:it.source});
+  else f.unshift({url:it.url,preview:it.preview,title:it.title,w:it.w,h:it.h,source:it.source,sticker:!!it.sticker});
   store.set('prochat.gifFavs',f.slice(0,80));
 }
 function gifIsFavView(){return !gif.q&&gif.cat==='favorites'}
@@ -578,7 +606,7 @@ function gifLoad(reset){
   if(gif.loading||gif.done)return;
   gif.loading=true;const id=gif.req;
   const query=gif.q||(gif.cat==='trending'?'':gif.cat);
-  authGet('/gif/search?source='+encodeURIComponent(gif.tab)+'&q='+encodeURIComponent(query)+'&page='+gif.page)
+  authGet('/gif/search?source='+encodeURIComponent(gif.tab)+'&type='+gif.kind+'&q='+encodeURIComponent(query)+'&page='+gif.page)
     .then(r=>r.json().then(d=>({ok:r.ok,d})))
     .then(({ok,d})=>{
       if(id!==gif.req)return;
@@ -587,11 +615,19 @@ function gifLoad(reset){
       clearSkeleton();
       const items=d.items||[];
       if(!items.length){gif.done=true;if(gif.page===1)showGifEmpty((d.errors||[]).length>0);return}
-      items.forEach(addGifTile);gif.page++;
+      items.forEach(it=>{it.sticker=gif.kind==='sticker';addGifTile(it)});gif.page++;
       if(body.scrollHeight<=body.clientHeight+40)gifLoad(false); // first page too short to scroll: load the next one
     })
     .catch(e=>{if(id!==gif.req)return;gif.loading=false;clearSkeleton();if(gif.page===1)showGifEmpty(true)});
 }
+function setGifKind(k){
+  gif.kind=k;gif.q='';gif.cat='trending';$('gifSearch').value='';$('gifClear').classList.remove('show');
+  $('gifSearch').placeholder=k==='sticker'?'Search for stickers':'Search for GIFs';$('gifSearch').setAttribute('aria-label',$('gifSearch').placeholder);
+  $('gifBody').classList.toggle('gbody-st',k==='sticker');
+  document.querySelectorAll('#gifSeg button').forEach(b=>b.classList.toggle('active',b.dataset.k===k));
+  renderGifCats();gifLoad(true);
+}
+document.querySelectorAll('#gifSeg button').forEach(b=>b.addEventListener('click',()=>{if(gif.kind!==b.dataset.k)setGifKind(b.dataset.k)}));
 $('gifSearch').addEventListener('input',()=>{
   const v=$('gifSearch').value.trim();$('gifClear').classList.toggle('show',!!v);
   clearTimeout(gif.timer);gif.timer=setTimeout(()=>{gif.q=v;renderGifCats();gifLoad(true)},350);
@@ -600,7 +636,7 @@ $('gifClear').addEventListener('click',()=>{$('gifSearch').value='';$('gifClear'
 $('gifBody').addEventListener('scroll',()=>{const b=$('gifBody');if(b.scrollTop+b.clientHeight>=b.scrollHeight-240)gifLoad(false)});
 async function sendGif(item){
   try{
-    const r=await api('/send',{token:me.token,gif:{url:item.url,title:item.title||'GIF',source:item.source||''}});const d=await r.json();
+    const r=await api('/send',{token:me.token,gif:{url:item.url,title:item.title||'GIF',source:item.source||'',sticker:!!item.sticker}});const d=await r.json();
     if(r.status===401){clearSession();showModal(d.error||'Session expired. Please join again.');return}
     if(!r.ok)throw new Error(d.error||'GIF could not be sent');
     closePops();scrollDown();
@@ -700,11 +736,17 @@ function onScreenEvent(data){
   if(data.owner.toLowerCase()!==me.nick.toLowerCase())startWatching(data.owner);
 }
 async function startScreen(opts){
-  if(!navigator.mediaDevices||!navigator.mediaDevices.getDisplayMedia){toast('Screen sharing needs a supported browser and HTTPS');return}
+  const md=navigator.mediaDevices;
+  if(!window.isSecureContext||!md){toast('Sharing needs a secure (https) page. Open the site with https://');return}
+  const camOnly=!md.getDisplayMedia; // phones: browsers cannot capture the screen, so share the camera instead
+  if(camOnly&&!md.getUserMedia){toast('This browser cannot share. Open the site in Chrome, Edge, Firefox or Safari.');return}
   const quality=String(opts.quality),fps=Number(opts.fps),audio=!!opts.audio;
   const dims={'480':[854,480],'720':[1280,720],'1080':[1920,1080]}[quality]||[1280,720];
   try{
-    localStream=await navigator.mediaDevices.getDisplayMedia({
+    if(camOnly){
+      localStream=await md.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:dims[0]},height:{ideal:dims[1]},frameRate:{ideal:fps,max:fps}},audio:false});
+      toast('Phones cannot share the screen in a browser, so your camera is shared instead.');
+    }else localStream=await md.getDisplayMedia({
       video:{width:{ideal:dims[0]},height:{ideal:dims[1]},frameRate:{ideal:fps,max:fps}},
       audio:audio
     });

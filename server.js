@@ -387,19 +387,20 @@ function klipyItems(j) {
   return out;
 }
 
-async function gifQuery(source, q, page, nick) {
-  const cacheKey = `${source}|${q}|${page}`;
+async function gifQuery(source, q, page, nick, kind) {
+  const seg = kind === 'sticker' ? 'stickers' : 'gifs';
+  const cacheKey = `${source}|${seg}|${q}|${page}`;
   const hit = gifCache.get(cacheKey);
   if (hit && Date.now() - hit.t < 60000) return hit.items;
   let items = [];
   if (source === 'giphy') {
-    const base = `https://api.giphy.com/v1/gifs/${q ? 'search' : 'trending'}`;
+    const base = `https://api.giphy.com/v1/${seg}/${q ? 'search' : 'trending'}`;
     const params = `api_key=${encodeURIComponent(GIPHY_API_KEY)}&limit=${GIF_PAGE}&offset=${(page - 1) * GIF_PAGE}&rating=pg-13` +
       (q ? `&q=${encodeURIComponent(q.slice(0, 50))}` : '');
     items = giphyItems(await fetchJson(`${base}?${params}`));
   } else if (source === 'klipy') {
     const cid = crypto.createHash('sha256').update(String(nick)).digest('hex').slice(0, 16);
-    const base = `https://api.klipy.com/api/v1/${encodeURIComponent(KLIPY_API_KEY)}/gifs/${q ? 'search' : 'trending'}`;
+    const base = `https://api.klipy.com/api/v1/${encodeURIComponent(KLIPY_API_KEY)}/${seg}/${q ? 'search' : 'trending'}`;
     const params = `per_page=${GIF_PAGE}&page=${page}&customer_id=${cid}` + (q ? `&q=${encodeURIComponent(q.slice(0, 80))}` : '');
     items = klipyItems(await fetchJson(`${base}?${params}`));
   }
@@ -649,7 +650,7 @@ const server = http.createServer(async (req, res) => {
       if (!gifUrlAllowed(gif.url)) {
         return json(res, 400, { error: 'Use a GIF from the picker, or a link from GIPHY, Klipy or Imgur.' });
       }
-      m.media = { type: 'image', url: gif.url, name: String(gif.title || 'GIF').slice(0, 80), gif: true };
+      m.media = { type: 'image', url: gif.url, name: String(gif.title || (gif.sticker ? 'Sticker' : 'GIF')).slice(0, 80), gif: true, sticker: gif.sticker === true };
     }
     addHistory(m);
     return json(res, 200, { ok: true });
@@ -672,9 +673,10 @@ const server = http.createServer(async (req, res) => {
     if (!sources.length) return json(res, 200, { items: [], sources: [], errors: [] });
     const q = String(url.searchParams.get('q') || '').trim().slice(0, 80);
     const wanted = String(url.searchParams.get('source') || 'all');
+    const kind = url.searchParams.get('type') === 'sticker' ? 'sticker' : 'gif';
     const page = Math.max(1, Math.min(50, parseInt(url.searchParams.get('page') || '1', 10) || 1));
     const use = wanted === 'all' ? sources : sources.filter(s => s.id === wanted);
-    const results = await Promise.allSettled(use.map(s => gifQuery(s.id, q, page, auth.user.nick)));
+    const results = await Promise.allSettled(use.map(s => gifQuery(s.id, q, page, auth.user.nick, kind)));
     const errors = [];
     const lists = [];
     results.forEach((r, i) => {
