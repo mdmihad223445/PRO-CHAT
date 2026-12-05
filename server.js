@@ -45,7 +45,7 @@ function callSnapshot() {
     active: true,
     startedAt: call.startedAt,
     startedBy: call.startedBy,
-    participants: [...call.participants.values()].map(p => ({ nick: p.nick, muted: p.muted, deafened: p.deafened }))
+    participants: [...call.participants.values()].map(p => ({ nick: p.nick, muted: p.muted, deafened: p.deafened, cam: !!p.cam, facing: p.facing === 'environment' ? 'environment' : 'user' }))
   };
 }
 
@@ -60,7 +60,7 @@ function joinCall(key, user) {
     started = true;
   }
   if (!call.participants.has(key)) {
-    call.participants.set(key, { nick: user.nick, muted: false, deafened: false, joinedAt: Date.now() });
+    call.participants.set(key, { nick: user.nick, muted: false, deafened: false, cam: false, facing: 'user', joinedAt: Date.now() });
   }
   if (started) systemMsg(`${user.nick} started a call`);
   pushCall();
@@ -721,6 +721,8 @@ const server = http.createServer(async (req, res) => {
     if (!p) return json(res, 409, { error: 'You are not in the call' });
     p.muted = !!body.muted;
     p.deafened = !!body.deafened;
+    p.cam = !!body.cam;
+    p.facing = body.facing === 'environment' ? 'environment' : 'user';
     pushCall();
     return json(res, 200, { ok: true });
   }
@@ -791,7 +793,7 @@ const server = http.createServer(async (req, res) => {
     if (!target || !target.res) return json(res, 404, { error: 'Peer is not connected' });
     if (!body.payload || typeof body.payload !== 'object') return json(res, 400, { error: 'Invalid signal' });
     // Call signalling is only relayed between two people who are both in the call.
-    if (body.payload.ch === 'call') {
+    if (body.payload.ch === 'call' || body.payload.ch === 'cam') {
       if (!call || !call.participants.has(found.key) || !call.participants.has(targetNick.toLowerCase())) {
         return json(res, 409, { error: 'Not in the call' });
       }
