@@ -264,6 +264,26 @@ button,.gb,.eb,.ptab{touch-action:manipulation;-webkit-tap-highlight-color:trans
 #messages,.pbody{overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
 .bubble,.row{contain:layout style}
 img.media{content-visibility:auto}
+/* screen-share stage (Discord style) */
+.stage{display:none;gap:10px;margin:2px 0 12px;grid-template-columns:1fr}
+.stage.show{display:grid}
+.stage.n2,.stage.n3,.stage.n4{grid-template-columns:repeat(2,minmax(0,1fr))}
+.stage.n3 .scard:first-child{grid-column:1/-1}
+.stage.focus{grid-template-columns:repeat(4,minmax(0,1fr))}
+.scard{position:relative;border-radius:14px;overflow:hidden;background:#000;border:1px solid var(--line2);cursor:pointer;aspect-ratio:16/9;min-width:0}
+.scard video{display:block;width:100%;height:100%;object-fit:contain;background:#000;pointer-events:none}
+.stage.focus .scard.big{grid-column:1/-1;aspect-ratio:16/9;max-height:56vh}
+.stage.focus .scard.small{aspect-ratio:16/9}
+.stag{position:absolute;left:8px;top:8px;display:flex;align-items:center;gap:6px;padding:4px 10px 4px 8px;border-radius:999px;background:rgba(0,0,0,.7);font-size:12px;max-width:calc(100% - 70px);overflow:hidden;white-space:nowrap}
+.stag .live{width:8px;height:8px;border-radius:50%;background:var(--live);flex-shrink:0}
+.stag b{font-weight:600;overflow:hidden;text-overflow:ellipsis}
+.sbar{position:absolute;right:8px;bottom:8px;display:flex;gap:6px;opacity:0;transition:opacity .15s}
+.scard:hover .sbar,.scard:focus-within .sbar{opacity:1}
+@media(hover:none){.sbar{opacity:1}}
+.sbtn{width:32px;height:32px;border-radius:50%;border:0;background:rgba(0,0,0,.72);color:#fff;display:grid;place-items:center;cursor:pointer}
+.sbtn:hover{background:rgba(40,40,44,.95)}
+.scard:fullscreen{border-radius:0;border:0;aspect-ratio:auto}
+.scard:fullscreen video{object-fit:contain}
 /* camera tiles */
 .tile.cam{width:150px}
 .cv{position:relative;width:150px;height:94px;border-radius:12px;overflow:hidden;background:#000;margin:0 auto 8px;border:1px solid var(--line2)}
@@ -287,12 +307,13 @@ img.media{content-visibility:auto}
   <section class="dock" id="callDock" aria-label="Voice call">
     <div class="dock-head"><span class="live"></span><b>Voice call</b><span class="meta" id="callMeta"></span></div>
     <div class="tiles" id="callTiles"></div>
+    <div class="stage" id="callStage"></div>
     <div class="callnote" id="callNote" role="alert"></div>
     <div class="dock-actions" id="callActions"></div>
   </section>
 
   <div id="shareBanner"><span class="live"></span><span id="shareStatus">Screen sharing is off</span><button class="pillbtn" id="sharePrevBtn" type="button">Hide preview</button><button class="pillbtn danger" id="shareStop">Stop sharing</button><div class="prevwrap" id="prevWrap"><video id="sharePrev" autoplay playsinline muted></video><span class="prevtag">Your preview</span></div></div>
-  <div id="screenPanel"><video id="screenVideo" autoplay playsinline controls></video><div class="screen-caption" id="screenCaption"></div></div>
+  <div id="screenPanel"><video id="screenVideo" autoplay playsinline></video><div class="screen-caption" id="screenCaption"></div></div>
 
   <div id="messages"></div>
 
@@ -329,7 +350,7 @@ img.media{content-visibility:auto}
 <div class="overlay" id="shareSheet" role="dialog" aria-modal="true" aria-labelledby="shareTitle">
   <div class="sheet">
     <h2 id="shareTitle">Screen share</h2>
-    <p class="sub">Pick how your screen looks to everyone in the chat.</p>
+    <p class="sub">Pick how your screen looks to everyone in the call. Several people can share at once.</p>
     <div class="fl">Quality</div>
     <div class="seg" id="segQuality"><button data-v="480">480p</button><button data-v="720">720p</button><button data-v="1080">1080p</button></div>
     <div class="hint" id="qualityHint"></div>
@@ -372,6 +393,7 @@ const ICONS={
   headoff:'<path d="M3 3l18 18"/><path d="M4 15v-3a8 8 0 0 1 12.5-6.6M20 12v3"/><rect x="3" y="14" width="4" height="7" rx="2"/><rect x="17" y="14" width="4" height="7" rx="2"/>',
   smile:'<circle cx="12" cy="12" r="9"/><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0M9 9.5h.01M15 9.5h.01"/>',
   send:'<path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z"/>',
+  expand:'<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
   camera:'<rect x="2.5" y="6" width="13" height="12" rx="3"/><path d="M15.5 10.5l6-3.5v10l-6-3.5"/>',
   camoff:'<path d="M3 3l18 18"/><path d="M7 6h5.5a3 3 0 0 1 3 3v3M15.5 15v.5a2.5 2.5 0 0 1-2.5 2.5H5.5A3 3 0 0 1 2.5 15V9a3 3 0 0 1 1.7-2.7"/><path d="M15.5 10.5l6-3.5v10l-3-1.7"/>',
   flip:'<path d="M20 7H8a4 4 0 0 0-4 4v1M4 17h12a4 4 0 0 0 4-4v-1"/><path d="M17 4l3 3-3 3M7 20l-3-3 3-3"/>',
@@ -741,7 +763,7 @@ async function startWatching(owner){
   await sendSignal(owner,{type:'join'});
 }
 function renderShareBanner(){
-  $('shareBanner').classList.toggle('show',isSharing);
+  $('shareBanner').classList.remove('show'); // own preview now lives in the call stage
   const pv=$('sharePrev');
   if(isSharing&&localStream){if(pv.srcObject!==localStream){pv.srcObject=localStream;const p=pv.play();if(p&&p.catch)p.catch(()=>{})}}
   else if(pv.srcObject){pv.srcObject=null}
@@ -759,6 +781,7 @@ function onScreenEvent(data){
   if(data.owner.toLowerCase()!==me.nick.toLowerCase())startWatching(data.owner);
 }
 async function startScreen(opts){
+  return startScreenShare(opts);
   const md=navigator.mediaDevices;
   if(!window.isSecureContext||!md){toast('Sharing needs a secure (https) page. Open the site with https://');return}
   if(!md.getDisplayMedia){toast('This browser cannot share the screen (phones cannot). Use the Camera button instead.');return}
@@ -786,6 +809,7 @@ async function startScreen(opts){
   }
 }
 async function stopScreen(notifyServer){
+  if(scr.on||scr.stream){stopScreenShare();return}
   if(notifyServer&&isSharing){try{await api('/screen',{token:me.token,active:false})}catch{}}
   isSharing=false;shareOpts=null;
   if(localStream){localStream.getTracks().forEach(t=>t.stop());localStream=null}
@@ -894,7 +918,7 @@ async function handleCallSignal(from,p){
     }
   }catch(err){console.warn('Call signalling:',err)}
 }
-function pushCallState(){if(call.inCall)api('/call/state',{token:me.token,muted:call.muted,deafened:call.deafened,cam:cam.on,facing:cam.facing}).catch(()=>{})}
+/* pushCallState lives in the camera/screen block */
 function applyMicState(){if(call.micTrack)call.micTrack.enabled=!call.muted&&!call.deafened}
 function toggleMute(){
   if(!call.inCall)return;
@@ -1016,10 +1040,24 @@ function meterTick(){
   }
 }
 
-/* ================= camera (video in the call, front / back flip) ================= */
-const cam={on:false,stream:null,track:null,facing:'user',pubs:new Map(),busy:false};
-const camViews=new Map(),camReq=new Map(),camVids=new Map();
-function camVideo(key){let v=camVids.get(key);if(!v){v=document.createElement('video');v.autoplay=true;v.playsInline=true;v.muted=true;v.setAttribute('playsinline','');camVids.set(key,v)}return v}
+/* ================= camera + screen share in the call (many people at once, call members only) ================= */
+const cam={on:false,stream:null,track:null,facing:'user',pubs:new Map(),busy:false,kind:'cam'};
+const scr={on:false,stream:null,track:null,pubs:new Map(),busy:false,kind:'screen',opts:null};
+const camViews=new Map(),camReq=new Map(),camVids=new Map(); // keys are "kind|nick"
+const srcOf=k=>k==='screen'?scr:cam;
+const vkey=(kind,key)=>kind+'|'+key;
+function noPause(v){ // a screen share is live, not a video: it cannot be paused
+  if(v._np)return;v._np=true;
+  v.controls=false;v.disablePictureInPicture=true;v.setAttribute('controlsList','nodownload noplaybackrate noremoteplayback');
+  v.addEventListener('pause',()=>{if(v.srcObject&&!v._ended){const r=v.play();if(r&&r.catch)r.catch(()=>{})}});
+  v.addEventListener('click',e=>e.preventDefault());
+  v.addEventListener('contextmenu',e=>e.preventDefault());
+}
+function camVideo(key,kind){
+  const k=kind?vkey(kind,key):key;let v=camVids.get(k);
+  if(!v){v=document.createElement('video');v.autoplay=true;v.playsInline=true;v.muted=true;v.setAttribute('playsinline','');noPause(v);camVids.set(k,v)}
+  return v;
+}
 function camErrorText(e){
   const n=e&&e.name;
   if(n==='NotAllowedError'||n==='SecurityError')return 'Camera is blocked. Allow Camera for this site, then try again.';
@@ -1028,6 +1066,7 @@ function camErrorText(e){
   return 'The camera could not start.';
 }
 const camConstraints=f=>({video:{facingMode:f,width:{ideal:1280},height:{ideal:720},frameRate:{ideal:30}},audio:false});
+function pushCallState(){if(call.inCall)api('/call/state',{token:me.token,muted:call.muted,deafened:call.deafened,cam:cam.on,facing:cam.facing,screen:scr.on,sq:scr.opts?scr.opts.quality+'p'+scr.opts.fps:''}).catch(()=>{})}
 async function startCamera(){
   if(cam.on||cam.busy)return;
   if(!window.isSecureContext||!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){toast('The camera needs a secure (https) page.');return}
@@ -1041,9 +1080,9 @@ async function startCamera(){
   }catch(e){toast(camErrorText(e));cam.busy=false;return}
   cam.busy=false;pushCallState();renderCall();
 }
-function closeCamPub(key){const p=cam.pubs.get(key);if(!p)return;try{p.pc.onicecandidate=null;p.pc.onconnectionstatechange=null;p.pc.close()}catch{}cam.pubs.delete(key)}
+function closePub(kind,key){const src=srcOf(kind),p=src.pubs.get(key);if(!p)return;try{p.pc.onicecandidate=null;p.pc.onconnectionstatechange=null;p.pc.close()}catch{}src.pubs.delete(key)}
 function stopCamera(){
-  for(const k of [...cam.pubs.keys()])closeCamPub(k);
+  for(const k of [...cam.pubs.keys()])closePub('cam',k);
   if(cam.stream)cam.stream.getTracks().forEach(t=>t.stop());
   cam.stream=null;cam.track=null;cam.on=false;cam.busy=false;
   pushCallState();renderCall();
@@ -1067,64 +1106,148 @@ async function flipCamera(){
   for(const p of cam.pubs.values()){const snd=p.pc.getSenders().find(x=>x.track===null||(x.track&&x.track.kind==='video'));if(snd)snd.replaceTrack(nt).catch(()=>{})}
   cam.busy=false;pushCallState();renderCall();
 }
-async function camOfferTo(nick){
-  const key=nick.toLowerCase();closeCamPub(key);
-  const pc=new RTCPeerConnection({iceServers:ICE});const pub={pc,pending:[]};cam.pubs.set(key,pub);
-  pc.onicecandidate=e=>{if(e.candidate)sendSignal(nick,{ch:'cam',type:'candidate',role:'pub',candidate:e.candidate})};
-  pc.onconnectionstatechange=()=>{if(pc.connectionState==='failed'||pc.connectionState==='closed')cam.pubs.get(key)===pub&&closeCamPub(key)};
-  const snd=pc.addTrack(cam.track,cam.stream);
-  try{const pr=snd.getParameters();if(!pr.encodings||!pr.encodings.length)pr.encodings=[{}];pr.encodings[0].maxBitrate=1500000;await snd.setParameters(pr)}catch{}
+/* ---- screen share (own stream, alongside the camera) ---- */
+async function startScreenShare(opts){
+  if(scr.on||scr.busy)return;
+  const md=navigator.mediaDevices;
+  if(!window.isSecureContext||!md){toast('Sharing needs a secure (https) page. Open the site with https://');return}
+  if(!md.getDisplayMedia){toast('This browser cannot share the screen (phones cannot). Use the Camera button instead.');return}
+  if(!call.inCall){await joinCall();if(!call.inCall)return}
+  const quality=String(opts.quality),fps=Number(opts.fps),audio=!!opts.audio;
+  const dims={'480':[854,480],'720':[1280,720],'1080':[1920,1080]}[quality]||[1280,720];
+  scr.busy=true;
+  try{
+    const s=await md.getDisplayMedia({video:{width:{ideal:dims[0]},height:{ideal:dims[1]},frameRate:{ideal:fps,max:fps}},audio:audio});
+    scr.stream=s;scr.track=s.getVideoTracks()[0];scr.on=true;scr.opts={quality,fps,audio};isSharing=true;shareOpts=scr.opts;localStream=s;
+    try{scr.track.contentHint=fps===60?'motion':'detail'}catch{}
+    scr.track.addEventListener('ended',()=>{if(scr.on)stopScreenShare()});
+    toast('Screen sharing started');
+  }catch(e){
+    scr.busy=false;if(e&&e.name!=='NotAllowedError')toast((e&&e.message)||'Could not start screen sharing');return;
+  }
+  scr.busy=false;pushCallState();renderCall();updateMenuLabels();
+}
+function stopScreenShare(){
+  for(const k of [...scr.pubs.keys()])closePub('screen',k);
+  if(scr.stream)scr.stream.getTracks().forEach(t=>t.stop());
+  scr.stream=null;scr.track=null;scr.on=false;scr.busy=false;scr.opts=null;isSharing=false;shareOpts=null;localStream=null;
+  pushCallState();renderCall();updateMenuLabels();
+}
+/* ---- publisher / viewer plumbing for both kinds ---- */
+async function pubOfferTo(nick,kind){
+  const src=srcOf(kind);if(!src.on||!src.stream)return;
+  const key=nick.toLowerCase();closePub(kind,key);
+  const pc=new RTCPeerConnection({iceServers:ICE});const pub={pc,pending:[]};src.pubs.set(key,pub);
+  pc.onicecandidate=e=>{if(e.candidate)sendSignal(nick,{ch:'cam',kind,type:'candidate',role:'pub',candidate:e.candidate})};
+  pc.onconnectionstatechange=()=>{if(pc.connectionState==='failed'||pc.connectionState==='closed')src.pubs.get(key)===pub&&closePub(kind,key)};
+  src.stream.getTracks().forEach(t=>pc.addTrack(t,src.stream));
+  for(const snd of pc.getSenders()){
+    if(!snd.track||snd.track.kind!=='video')continue;
+    try{
+      const pr=snd.getParameters();if(!pr.encodings||!pr.encodings.length)pr.encodings=[{}];
+      if(kind==='screen'&&scr.opts){const b=(BITRATE[scr.opts.quality]||BITRATE['720'])[scr.opts.fps]||2500000;pr.encodings[0].maxBitrate=b;pr.encodings[0].maxFramerate=scr.opts.fps;pr.degradationPreference='maintain-resolution'}
+      else pr.encodings[0].maxBitrate=1500000;
+      await snd.setParameters(pr);
+    }catch{}
+  }
   const offer=await pc.createOffer();await pc.setLocalDescription(offer);
-  await sendSignal(nick,{ch:'cam',type:'offer',description:pc.localDescription});
+  await sendSignal(nick,{ch:'cam',kind,type:'offer',description:pc.localDescription});
 }
-function closeCamView(key){
-  const v=camViews.get(key);if(v){try{v.pc.ontrack=null;v.pc.onicecandidate=null;v.pc.onconnectionstatechange=null;v.pc.close()}catch{}camViews.delete(key)}
-  const vid=camVids.get(key);if(vid){vid.srcObject=null}
+function closeCamView(vk){
+  const v=camViews.get(vk);if(v){try{v.pc.ontrack=null;v.pc.onicecandidate=null;v.pc.onconnectionstatechange=null;v.pc.close()}catch{}camViews.delete(vk)}
+  const vid=camVids.get(vk);if(vid){vid._ended=true;vid.srcObject=null}
 }
-async function onCamOffer(from,desc){
-  const key=from.toLowerCase();closeCamView(key);
-  const pc=new RTCPeerConnection({iceServers:ICE});const v={pc,pending:[],stream:null};camViews.set(key,v);
-  pc.onicecandidate=e=>{if(e.candidate)sendSignal(from,{ch:'cam',type:'candidate',role:'view',candidate:e.candidate})};
-  pc.ontrack=e=>{v.stream=e.streams&&e.streams[0]?e.streams[0]:new MediaStream([e.track]);const vid=camVideo(key);vid.srcObject=v.stream;const p=vid.play();if(p&&p.catch)p.catch(()=>{});renderCall()};
-  pc.onconnectionstatechange=()=>{if(pc.connectionState==='failed'){closeCamView(key);camReq.delete(key);renderCall()}};
+async function onPubOffer(from,desc,kind){
+  const key=from.toLowerCase(),vk=vkey(kind,key);closeCamView(vk);
+  const pc=new RTCPeerConnection({iceServers:ICE});const v={pc,pending:[],stream:null,kind};camViews.set(vk,v);
+  pc.onicecandidate=e=>{if(e.candidate)sendSignal(from,{ch:'cam',kind,type:'candidate',role:'view',candidate:e.candidate})};
+  pc.ontrack=e=>{
+    v.stream=e.streams&&e.streams[0]?e.streams[0]:new MediaStream([e.track]);
+    const vid=camVideo(key,kind);vid._ended=false;vid.srcObject=v.stream;
+    vid.muted=kind!=='screen'||!!v.mutedByMe; // a shared screen can carry sound
+    const pr=vid.play();if(pr&&pr.catch)pr.catch(()=>{vid.muted=true;vid.play().catch(()=>{})});renderCall();
+  };
+  pc.onconnectionstatechange=()=>{if(pc.connectionState==='failed'){closeCamView(vk);camReq.delete(vk);renderCall()}};
   await pc.setRemoteDescription(desc);
   for(const c of v.pending.splice(0)){try{await pc.addIceCandidate(c)}catch{}}
   const ans=await pc.createAnswer();await pc.setLocalDescription(ans);
-  await sendSignal(from,{ch:'cam',type:'answer',description:pc.localDescription});
+  await sendSignal(from,{ch:'cam',kind,type:'answer',description:pc.localDescription});
 }
 async function handleCamSignal(from,p){
   if(!call.inCall)return;
-  const key=from.toLowerCase();
+  const key=from.toLowerCase(),kind=p.kind==='screen'?'screen':'cam';
   try{
-    if(p.type==='watch'){if(cam.on&&cam.track)await camOfferTo(from)}
-    else if(p.type==='offer')await onCamOffer(from,p.description);
-    else if(p.type==='answer'){const pub=cam.pubs.get(key);if(pub){await pub.pc.setRemoteDescription(p.description);for(const c of pub.pending.splice(0)){try{await pub.pc.addIceCandidate(c)}catch{}}}}
+    if(p.type==='watch'){if(srcOf(kind).on)await pubOfferTo(from,kind)}
+    else if(p.type==='offer')await onPubOffer(from,p.description,kind);
+    else if(p.type==='answer'){const pub=srcOf(kind).pubs.get(key);if(pub){await pub.pc.setRemoteDescription(p.description);for(const c of pub.pending.splice(0)){try{await pub.pc.addIceCandidate(c)}catch{}}}}
     else if(p.type==='candidate'&&p.candidate){
-      const t=p.role==='pub'?camViews.get(key):cam.pubs.get(key);if(!t)return;
+      const t=p.role==='pub'?camViews.get(vkey(kind,key)):srcOf(kind).pubs.get(key);if(!t)return;
       if(t.pc.remoteDescription){try{await t.pc.addIceCandidate(p.candidate)}catch{}}else t.pending.push(p.candidate);
     }
-  }catch(err){console.warn('Camera signalling:',err)}
+  }catch(err){console.warn('Stream signalling:',err)}
 }
 function syncCamViews(){
   if(!call.inCall)return;
   const live=new Set();
   call.participants.forEach(p=>{
     const key=p.nick.toLowerCase();if(key===meKey())return;
-    if(p.cam){
-      live.add(key);
-      if(!camViews.has(key)&&Date.now()-(camReq.get(key)||0)>5000){camReq.set(key,Date.now());sendSignal(p.nick,{ch:'cam',type:'watch'}).catch(()=>{})}
-    }
+    [['cam',p.cam],['screen',p.screen]].forEach(([kind,on])=>{
+      if(!on)return;const vk=vkey(kind,key);live.add(vk);
+      if(!camViews.has(vk)&&Date.now()-(camReq.get(vk)||0)>5000){camReq.set(vk,Date.now());sendSignal(p.nick,{ch:'cam',kind,type:'watch'}).catch(()=>{})}
+    });
   });
   for(const k of [...camViews.keys()])if(!live.has(k)){closeCamView(k);camReq.delete(k)}
   for(const k of [...camReq.keys()])if(!live.has(k))camReq.delete(k);
+  if(focusKey&&!stageItems().some(i=>i.id===focusKey))focusKey=null;
 }
 setInterval(syncCamViews,4000);
-function stopCameraLocal(){ // leaving the call: shut the camera without telling the server
-  for(const k of [...cam.pubs.keys()])closeCamPub(k);
+function stopCameraLocal(){ // leaving the call: shut camera and screen without telling the server
+  for(const k of [...cam.pubs.keys()])closePub('cam',k);
+  for(const k of [...scr.pubs.keys()])closePub('screen',k);
   for(const k of [...camViews.keys()])closeCamView(k);
   camReq.clear();
-  if(cam.stream)cam.stream.getTracks().forEach(t=>t.stop());
-  cam.stream=null;cam.track=null;cam.on=false;cam.busy=false;
+  [cam,scr].forEach(s=>{if(s.stream)s.stream.getTracks().forEach(t=>t.stop());s.stream=null;s.track=null;s.on=false;s.busy=false});
+  scr.opts=null;isSharing=false;shareOpts=null;localStream=null;focusKey=null;
+}
+/* ---- stage: shared screens in a Discord-style grid; click a stream to focus it ---- */
+let focusKey=null;
+function stageItems(){
+  const items=[];
+  call.participants.forEach(p=>{
+    const key=p.nick.toLowerCase(),mine=key===meKey();
+    if(mine?scr.on&&!!scr.stream:(p.screen&&camViews.has(vkey('screen',key))&&!!camViews.get(vkey('screen',key)).stream))items.push({id:'screen|'+key,key,nick:p.nick,mine,sq:p.sq||''});
+  });
+  return items;
+}
+function fsOf(el){const f=el.requestFullscreen||el.webkitRequestFullscreen;if(f){try{const r=f.call(el);if(r&&r.catch)r.catch(()=>{})}catch{}}else{const v=el.querySelector('video');if(v&&v.webkitEnterFullscreen)try{v.webkitEnterFullscreen()}catch{}}}
+function renderStage(){
+  const st=$('callStage');if(!st)return;
+  const items=stageItems();
+  const sig=call.inCall+'|'+focusKey+'|'+items.map(i=>i.id+i.sq+(camVideo(i.key,'screen').muted?'m':'')).join(',');
+  if(sig===st._sig&&st.children.length===items.length)return; // nothing changed: keep the cards (and clicks) intact
+  st._sig=sig;
+  st.innerHTML='';st.classList.toggle('show',items.length>0&&call.inCall);
+  if(!items.length||!call.inCall){st.className='stage';return}
+  if(focusKey&&!items.some(i=>i.id===focusKey))focusKey=null;
+  st.className='stage show '+(focusKey?'focus':'n'+Math.min(items.length,4));
+  items.forEach(it=>{
+    const card=document.createElement('div');card.className='scard'+(focusKey===it.id?' big':'')+(focusKey&&focusKey!==it.id?' small':'');
+    const vid=camVideo(it.key,'screen');
+    if(it.mine){if(vid.srcObject!==scr.stream){vid._ended=false;vid.srcObject=scr.stream}vid.muted=true}
+    vid.classList.remove('mirror');card.appendChild(vid);
+    const tag=document.createElement('div');tag.className='stag';tag.innerHTML='<span class="live"></span><b></b>';tag.querySelector('b').textContent=(it.mine?'You are sharing':it.nick+"'s screen")+(it.sq?' · '+it.sq.replace('p',"p ").replace(/ (\d+)$/,' $1 FPS'):'');card.appendChild(tag);
+    const bar=document.createElement('div');bar.className='sbar';
+    const mk=(icon,title,fn)=>{const b=document.createElement('button');b.type='button';b.className='sbtn';b.title=title;b.setAttribute('aria-label',title);b.innerHTML=ico(icon,16);b.addEventListener('click',e=>{e.stopPropagation();fn(b)});return b};
+    if(!it.mine){
+      const v=camViews.get(vkey('screen',it.key));
+      bar.appendChild(mk(vid.muted?'headoff':'head',vid.muted?'Turn sound on':'Mute this stream',b=>{vid.muted=!vid.muted;if(v)v.mutedByMe=vid.muted;vid.play().catch(()=>{});b.innerHTML=ico(vid.muted?'headoff':'head',16)}));
+    }
+    bar.appendChild(mk('expand','Full screen',()=>fsOf(card)));
+    card.appendChild(bar);
+    card.addEventListener('click',()=>{focusKey=focusKey===it.id?null:it.id;renderStage()});
+    st.appendChild(card);
+    const pr=vid.play();if(pr&&pr.catch)pr.catch(()=>{});
+  });
 }
 
 /* call dock UI */
@@ -1157,10 +1280,10 @@ function renderCall(){
   call.participants.forEach(p=>{
     const key=p.nick.toLowerCase(),mine=key===meKey();
     const t=document.createElement('div');t.className='tile'+(mine?' me':'')+(call.speakingNow.has(key)?' speaking':'');t.dataset.key=key;t.dataset.nick=p.nick;
-    const camLive=mine?cam.on&&!!cam.stream:(p.cam&&camViews.has(key)&&!!camViews.get(key).stream);
+    const camLive=mine?cam.on&&!!cam.stream:(p.cam&&camViews.has(vkey('cam',key))&&!!camViews.get(vkey('cam',key)).stream);
     const av=document.createElement('div');av.className=camLive?'cv':'av';
     if(camLive){
-      t.classList.add('cam');const vid=camVideo(key);
+      t.classList.add('cam');const vid=camVideo(key,'cam');
       if(mine&&vid.srcObject!==cam.stream)vid.srcObject=cam.stream;
       vid.classList.toggle('mirror',mine&&cam.facing==='user');av.appendChild(vid);
       const pr=vid.play();if(pr&&pr.catch)pr.catch(()=>{});
@@ -1175,6 +1298,7 @@ function renderCall(){
     if(!mine)bindContext(t,p.nick);
     tiles.appendChild(t);
   });
+  renderStage();
   const note=$('callNote');note.innerHTML='';
   if(call.inCall&&call.listenOnly&&Date.now()<(call.noteUntil||0)){
     clearTimeout(call.noteTimer);call.noteTimer=setTimeout(renderCall,Math.max(50,call.noteUntil-Date.now()+50));

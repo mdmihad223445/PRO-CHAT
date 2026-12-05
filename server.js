@@ -45,7 +45,7 @@ function callSnapshot() {
     active: true,
     startedAt: call.startedAt,
     startedBy: call.startedBy,
-    participants: [...call.participants.values()].map(p => ({ nick: p.nick, muted: p.muted, deafened: p.deafened, cam: !!p.cam, facing: p.facing === 'environment' ? 'environment' : 'user' }))
+    participants: [...call.participants.values()].map(p => ({ nick: p.nick, muted: p.muted, deafened: p.deafened, cam: !!p.cam, screen: !!p.screen, sq: String(p.sq || '').slice(0, 12), facing: p.facing === 'environment' ? 'environment' : 'user' }))
   };
 }
 
@@ -60,7 +60,7 @@ function joinCall(key, user) {
     started = true;
   }
   if (!call.participants.has(key)) {
-    call.participants.set(key, { nick: user.nick, muted: false, deafened: false, cam: false, facing: 'user', joinedAt: Date.now() });
+    call.participants.set(key, { nick: user.nick, muted: false, deafened: false, cam: false, screen: false, sq: '', facing: 'user', joinedAt: Date.now() });
   }
   if (started) systemMsg(`${user.nick} started a call`);
   pushCall();
@@ -722,6 +722,8 @@ const server = http.createServer(async (req, res) => {
     p.muted = !!body.muted;
     p.deafened = !!body.deafened;
     p.cam = !!body.cam;
+    p.screen = !!body.screen;
+    p.sq = /^[0-9]{3,4}p[0-9]{2}$/.test(String(body.sq || '')) ? String(body.sq) : '';
     p.facing = body.facing === 'environment' ? 'environment' : 'user';
     pushCall();
     return json(res, 200, { ok: true });
