@@ -281,6 +281,8 @@ img.media{content-visibility:auto}
 @media(hover:none){.sbar{opacity:1}}
 .sbtn{width:32px;height:32px;border-radius:50%;border:0;background:rgba(0,0,0,.72);color:#fff;display:grid;place-items:center;cursor:pointer}
 .sbtn:hover{background:rgba(40,40,44,.95)}
+.smin{position:absolute;right:8px;top:8px;z-index:3;display:flex;align-items:center;gap:6px;padding:7px 12px;border:0;border-radius:999px;background:rgba(0,0,0,.78);color:#fff;font:600 12px/1 inherit;font-family:inherit;cursor:pointer;backdrop-filter:blur(6px)}
+.smin:hover{background:rgba(45,45,50,.95)}
 .zlbl{display:none;width:auto;padding:0 10px;font:600 12px/1 inherit;font-family:inherit}
 .scard.zoomed .zlbl{display:grid}
 .zhint{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);padding:5px 12px;border-radius:999px;background:rgba(0,0,0,.65);font-size:11px;color:#cfcfd6;pointer-events:none;opacity:0;white-space:nowrap}
@@ -1246,7 +1248,7 @@ function bindZoom(card,vid,id){
   const ptrs=new Map();let last=null,moved=0,lastTap=0;
   const pos=e=>{const r=card.getBoundingClientRect();return {x:e.clientX-r.left,y:e.clientY-r.top}};
   card.style.touchAction='none';
-  card.addEventListener('pointerdown',e=>{if(!card.classList.contains('big')&&!document.fullscreenElement)return;if(e.target.closest('.sbar'))return;try{card.setPointerCapture(e.pointerId)}catch{}ptrs.set(e.pointerId,pos(e));last=null;moved=0});
+  card.addEventListener('pointerdown',e=>{if(!card.classList.contains('big')&&!document.fullscreenElement)return;if(e.target.closest('.sbar,.smin'))return;try{card.setPointerCapture(e.pointerId)}catch{}ptrs.set(e.pointerId,pos(e));last=null;moved=0});
   card.addEventListener('pointermove',e=>{
     if(!ptrs.has(e.pointerId))return;
     const np=pos(e),op=ptrs.get(e.pointerId);ptrs.set(e.pointerId,np);
@@ -1270,6 +1272,7 @@ function bindZoom(card,vid,id){
   applyZoom(vid,z,card);
   card._z=z;card._vid=vid;
 }
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&focusKey&&!document.fullscreenElement){focusKey=null;renderStage()}});
 function renderStage(){
   const st=$('callStage');if(!st)return;
   const items=stageItems();
@@ -1292,12 +1295,18 @@ function renderStage(){
       const v=camViews.get(vkey('screen',it.key));
       bar.appendChild(mk(vid.muted?'headoff':'head',vid.muted?'Turn sound on':'Mute this stream',b=>{vid.muted=!vid.muted;if(v)v.mutedByMe=vid.muted;vid.play().catch(()=>{});b.innerHTML=ico(vid.muted?'headoff':'head',16)}));
     }
-    if(focusKey===it.id)bar.appendChild(mk('collapse','Back to grid',()=>{focusKey=null;renderStage()}));
     bar.appendChild(mk('expand','Full screen',()=>fsOf(card)));
     const zl=document.createElement('button');zl.type='button';zl.className='sbtn zlbl';zl.title='Reset zoom';zl.textContent='1×';
     zl.addEventListener('click',e=>{e.stopPropagation();const z=zoomState[it.id];if(z){z.s=1;applyZoom(vid,z,card)}});
     bar.insertBefore(zl,bar.firstChild);
     card.appendChild(bar);
+    if(focusKey===it.id){ // always-visible way out of the big view
+      const mn=document.createElement('button');mn.type='button';mn.className='smin';mn.title='Minimize (Esc)';mn.setAttribute('aria-label','Minimize stream');
+      mn.innerHTML=ico('collapse',15)+'<span>Minimize</span>';
+      mn.addEventListener('click',e=>{e.stopPropagation();focusKey=null;renderStage()});
+      mn.addEventListener('pointerdown',e=>e.stopPropagation());
+      card.appendChild(mn);
+    }
     if(focusKey!==it.id){vid.style.transform='';const zz=zoomState[it.id];if(zz){zz.s=1;zz.x=0;zz.y=0}}
     const hint=document.createElement('div');hint.className='zhint';hint.textContent='Pinch or double-tap to zoom';card.appendChild(hint);
     card.addEventListener('click',()=>{if(focusKey!==it.id){focusKey=it.id;renderStage()}});
