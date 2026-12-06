@@ -282,6 +282,12 @@ img.media{content-visibility:auto}
 @media(hover:none){.sbar{opacity:1}}
 .sbtn{width:32px;height:32px;border-radius:50%;border:0;background:rgba(0,0,0,.72);color:#fff;display:grid;place-items:center;cursor:pointer}
 .sbtn:hover{background:rgba(40,40,44,.95)}
+.zlbl{display:none;width:auto;padding:0 10px;font:600 12px/1 inherit;font-family:inherit}
+.scard.zoomed .zlbl{display:grid}
+.zhint{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);padding:5px 12px;border-radius:999px;background:rgba(0,0,0,.65);font-size:11px;color:#cfcfd6;pointer-events:none;opacity:0;white-space:nowrap}
+.scard.big:not(.zoomed) .zhint{animation:zh 3.2s ease .4s 1}
+@keyframes zh{0%{opacity:0}15%,75%{opacity:1}100%{opacity:0}}
+.scard.big,.scard:fullscreen{cursor:grab}
 .scard:fullscreen{border-radius:0;border:0;aspect-ratio:auto}
 .scard:fullscreen video{object-fit:contain}
 /* camera tiles */
@@ -393,6 +399,7 @@ const ICONS={
   headoff:'<path d="M3 3l18 18"/><path d="M4 15v-3a8 8 0 0 1 12.5-6.6M20 12v3"/><rect x="3" y="14" width="4" height="7" rx="2"/><rect x="17" y="14" width="4" height="7" rx="2"/>',
   smile:'<circle cx="12" cy="12" r="9"/><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0M9 9.5h.01M15 9.5h.01"/>',
   send:'<path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z"/>',
+  collapse:'<path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/>',
   expand:'<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
   camera:'<rect x="2.5" y="6" width="13" height="12" rx="3"/><path d="M15.5 10.5l6-3.5v10l-6-3.5"/>',
   camoff:'<path d="M3 3l18 18"/><path d="M7 6h5.5a3 3 0 0 1 3 3v3M15.5 15v.5a2.5 2.5 0 0 1-2.5 2.5H5.5A3 3 0 0 1 2.5 15V9a3 3 0 0 1 1.7-2.7"/><path d="M15.5 10.5l6-3.5v10l-3-1.7"/>',
@@ -1220,6 +1227,50 @@ function stageItems(){
   return items;
 }
 function fsOf(el){const f=el.requestFullscreen||el.webkitRequestFullscreen;if(f){try{const r=f.call(el);if(r&&r.catch)r.catch(()=>{})}catch{}}else{const v=el.querySelector('video');if(v&&v.webkitEnterFullscreen)try{v.webkitEnterFullscreen()}catch{}}}
+/* pinch / wheel / double-tap zoom and drag-to-pan for a focused stream */
+const zoomState={};
+function applyZoom(vid,z,card){
+  const w=card.clientWidth,hh=card.clientHeight;
+  z.s=Math.min(5,Math.max(1,z.s));
+  z.x=Math.min(0,Math.max(w-w*z.s,z.x));z.y=Math.min(0,Math.max(hh-hh*z.s,z.y));
+  if(z.s<=1.001){z.s=1;z.x=0;z.y=0}
+  vid.style.transformOrigin='0 0';vid.style.transform=z.s===1?'':'translate('+z.x+'px,'+z.y+'px) scale('+z.s+')';
+  card.classList.toggle('zoomed',z.s>1);
+  const zb=card.querySelector('.zlbl');if(zb)zb.textContent=(Math.round(z.s*10)/10)+'×';
+}
+function zoomAt(vid,z,card,fx,fy,ns){
+  const s0=z.s;ns=Math.min(5,Math.max(1,ns));
+  z.x=fx-(fx-z.x)*ns/s0;z.y=fy-(fy-z.y)*ns/s0;z.s=ns;applyZoom(vid,z,card);
+}
+function bindZoom(card,vid,id){
+  const z=zoomState[id]||(zoomState[id]={s:1,x:0,y:0});
+  const ptrs=new Map();let last=null,moved=0,lastTap=0;
+  const pos=e=>{const r=card.getBoundingClientRect();return {x:e.clientX-r.left,y:e.clientY-r.top}};
+  card.style.touchAction='none';
+  card.addEventListener('pointerdown',e=>{if(!card.classList.contains('big')&&!document.fullscreenElement)return;if(e.target.closest('.sbar'))return;try{card.setPointerCapture(e.pointerId)}catch{}ptrs.set(e.pointerId,pos(e));last=null;moved=0});
+  card.addEventListener('pointermove',e=>{
+    if(!ptrs.has(e.pointerId))return;
+    const np=pos(e),op=ptrs.get(e.pointerId);ptrs.set(e.pointerId,np);
+    if(ptrs.size===2){
+      const [a,b]=[...ptrs.values()];const d=Math.hypot(a.x-b.x,a.y-b.y),m={x:(a.x+b.x)/2,y:(a.y+b.y)/2};
+      if(last){zoomAt(vid,z,card,m.x,m.y,z.s*d/last.d);z.x+=m.x-last.m.x;z.y+=m.y-last.m.y;applyZoom(vid,z,card)}
+      last={d,m};moved=99;
+    }else if(ptrs.size===1&&z.s>1){z.x+=np.x-op.x;z.y+=np.y-op.y;applyZoom(vid,z,card);moved+=Math.abs(np.x-op.x)+Math.abs(np.y-op.y)}
+  });
+  const up=e=>{
+    if(!ptrs.has(e.pointerId))return;ptrs.delete(e.pointerId);last=null;
+    if(ptrs.size===0&&moved<8&&e.type==='pointerup'){ // a tap: double-tap toggles zoom
+      const t=Date.now();
+      if(t-lastTap<320){const p=pos(e);if(z.s>1)zoomAt(vid,z,card,p.x,p.y,1);else zoomAt(vid,z,card,p.x,p.y,2.5);lastTap=0}else lastTap=t;
+    }
+  };
+  card.addEventListener('pointerup',up);card.addEventListener('pointercancel',up);
+  card.addEventListener('wheel',e=>{if(!card.classList.contains('big')&&!document.fullscreenElement)return;e.preventDefault();const p=pos(e);zoomAt(vid,z,card,p.x,p.y,z.s*(e.deltaY<0?1.15:1/1.15))},{passive:false});
+  // iOS Safari pinch gestures
+  card.addEventListener('gesturestart',e=>e.preventDefault());
+  applyZoom(vid,z,card);
+  card._z=z;card._vid=vid;
+}
 function renderStage(){
   const st=$('callStage');if(!st)return;
   const items=stageItems();
@@ -1242,10 +1293,17 @@ function renderStage(){
       const v=camViews.get(vkey('screen',it.key));
       bar.appendChild(mk(vid.muted?'headoff':'head',vid.muted?'Turn sound on':'Mute this stream',b=>{vid.muted=!vid.muted;if(v)v.mutedByMe=vid.muted;vid.play().catch(()=>{});b.innerHTML=ico(vid.muted?'headoff':'head',16)}));
     }
+    if(focusKey===it.id)bar.appendChild(mk('collapse','Back to grid',()=>{focusKey=null;renderStage()}));
     bar.appendChild(mk('expand','Full screen',()=>fsOf(card)));
+    const zl=document.createElement('button');zl.type='button';zl.className='sbtn zlbl';zl.title='Reset zoom';zl.textContent='1×';
+    zl.addEventListener('click',e=>{e.stopPropagation();const z=zoomState[it.id];if(z){z.s=1;applyZoom(vid,z,card)}});
+    bar.insertBefore(zl,bar.firstChild);
     card.appendChild(bar);
-    card.addEventListener('click',()=>{focusKey=focusKey===it.id?null:it.id;renderStage()});
+    if(focusKey!==it.id){vid.style.transform='';const zz=zoomState[it.id];if(zz){zz.s=1;zz.x=0;zz.y=0}}
+    const hint=document.createElement('div');hint.className='zhint';hint.textContent='Pinch or double-tap to zoom';card.appendChild(hint);
+    card.addEventListener('click',()=>{if(focusKey!==it.id){focusKey=it.id;renderStage()}});
     st.appendChild(card);
+    bindZoom(card,vid,it.id);
     const pr=vid.play();if(pr&&pr.catch)pr.catch(()=>{});
   });
 }
