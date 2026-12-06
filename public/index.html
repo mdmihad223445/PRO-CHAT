@@ -36,8 +36,8 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
 .me-chip .pfp{width:30px;height:30px;font-size:11px}
 
 /* ---------- call dock ---------- */
-.dock{display:none;max-height:46vh;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;margin:12px 14px 0;padding:14px 16px 14px;border:1px solid var(--line);border-radius:22px;background:linear-gradient(180deg,#0e0e10 0%,#070708 100%);flex-shrink:0}
-.dock.show{display:block;animation:rise .28s cubic-bezier(.2,.8,.2,1)}
+.dock{display:none;max-height:50vh;margin:12px 14px 0;padding:14px 16px 14px;border:1px solid var(--line);border-radius:22px;background:linear-gradient(180deg,#0e0e10 0%,#070708 100%);flex-shrink:0}
+.dock.show{display:flex;flex-direction:column;animation:rise .28s cubic-bezier(.2,.8,.2,1)}
 .dock-head{display:flex;align-items:center;gap:9px;font-size:12px;color:var(--mut);margin-bottom:14px}
 .dock-head b{color:var(--txt);font-weight:650;font-size:13px;letter-spacing:.01em}
 .dock-head .meta{margin-left:auto;font-family:var(--mono);font-size:11px;letter-spacing:.02em}
@@ -58,6 +58,8 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
 .tile.me .tname{color:#fff;font-weight:650}
 .tile:not(.me){cursor:context-menu}
 .badge{position:absolute;right:-4px;bottom:-4px;width:23px;height:23px;border-radius:50%;background:#000;border:2px solid #0a0a0b;display:grid;place-items:center;color:var(--danger)}
+.dock-body{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.dock-head,.callnote,.dock-actions{flex:0 0 auto}
 .dock-actions{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:4px}
 .cbtn{width:46px;height:46px;border-radius:50%;border:1px solid var(--line2);background:#131315;color:#eee;display:grid;place-items:center;transition:background .15s,transform .1s,border-color .15s}
 .cbtn:hover{background:#1c1c1f}
@@ -245,7 +247,7 @@ video.media{width:min(520px,100%);height:auto}
   .bubble{max-width:84%}.composer{gap:8px;padding-left:10px;padding-right:10px}
   .picker{max-width:none;left:10px;right:10px}.picker.gifpicker{left:10px}.menu{left:10px}
   .egrid{grid-template-columns:repeat(7,minmax(0,1fr))}.tiles{gap:14px}.text.jumbo{font-size:38px}
-  .dock{margin:10px 10px 0;padding:12px;max-height:44vh}
+  .dock{margin:10px 10px 0;padding:12px;max-height:48vh}
 }
 /* stickers, skin tones, touch smoothness */
 .gseg{display:flex;gap:4px;padding:3px;margin-bottom:8px;border-radius:12px;background:#0c0c0e;border:1px solid var(--line);flex-shrink:0}
@@ -271,7 +273,7 @@ img.media{content-visibility:auto}
 .scard.mine{height:clamp(84px,14vh,120px)}
 .scard video{display:block;width:100%;height:100%;object-fit:contain;background:#000;pointer-events:none}
 .stage.focus{flex-wrap:wrap;overflow-x:hidden}
-.stage.focus .scard.big{flex:0 0 100%;height:min(40vh,430px);aspect-ratio:auto;cursor:grab}
+.stage.focus .scard.big{flex:0 0 100%;height:clamp(150px,30vh,380px);aspect-ratio:auto;cursor:grab}
 .stage.focus .scard.small{height:76px}
 .stag{position:absolute;left:8px;top:8px;display:flex;align-items:center;gap:6px;padding:4px 10px 4px 8px;border-radius:999px;background:rgba(0,0,0,.7);font-size:12px;max-width:calc(100% - 70px);overflow:hidden;white-space:nowrap}
 .stag .live{width:8px;height:8px;border-radius:50%;background:var(--live);flex-shrink:0}
@@ -313,8 +315,10 @@ img.media{content-visibility:auto}
 
   <section class="dock" id="callDock" aria-label="Voice call">
     <div class="dock-head"><span class="live"></span><b>Voice call</b><span class="meta" id="callMeta"></span></div>
-    <div class="tiles" id="callTiles"></div>
-    <div class="stage" id="callStage"></div>
+    <div class="dock-body" id="callBody">
+      <div class="tiles" id="callTiles"></div>
+      <div class="stage" id="callStage"></div>
+    </div>
     <div class="callnote" id="callNote" role="alert"></div>
     <div class="dock-actions" id="callActions"></div>
   </section>
