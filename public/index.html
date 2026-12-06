@@ -36,7 +36,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
 .me-chip .pfp{width:30px;height:30px;font-size:11px}
 
 /* ---------- call dock ---------- */
-.dock{display:none;margin:12px 14px 0;padding:14px 16px 14px;border:1px solid var(--line);border-radius:22px;background:linear-gradient(180deg,#0e0e10 0%,#070708 100%);flex-shrink:0}
+.dock{display:none;max-height:46vh;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;margin:12px 14px 0;padding:14px 16px 14px;border:1px solid var(--line);border-radius:22px;background:linear-gradient(180deg,#0e0e10 0%,#070708 100%);flex-shrink:0}
 .dock.show{display:block;animation:rise .28s cubic-bezier(.2,.8,.2,1)}
 .dock-head{display:flex;align-items:center;gap:9px;font-size:12px;color:var(--mut);margin-bottom:14px}
 .dock-head b{color:var(--txt);font-weight:650;font-size:13px;letter-spacing:.01em}
@@ -245,7 +245,7 @@ video.media{width:min(520px,100%);height:auto}
   .bubble{max-width:84%}.composer{gap:8px;padding-left:10px;padding-right:10px}
   .picker{max-width:none;left:10px;right:10px}.picker.gifpicker{left:10px}.menu{left:10px}
   .egrid{grid-template-columns:repeat(7,minmax(0,1fr))}.tiles{gap:14px}.text.jumbo{font-size:38px}
-  .dock{margin:10px 10px 0;padding:12px}
+  .dock{margin:10px 10px 0;padding:12px;max-height:44vh}
 }
 /* stickers, skin tones, touch smoothness */
 .gseg{display:flex;gap:4px;padding:3px;margin-bottom:8px;border-radius:12px;background:#0c0c0e;border:1px solid var(--line);flex-shrink:0}
@@ -264,16 +264,15 @@ button,.gb,.eb,.ptab{touch-action:manipulation;-webkit-tap-highlight-color:trans
 #messages,.pbody{overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
 .bubble,.row{contain:layout style}
 img.media{content-visibility:auto}
-/* screen-share stage (Discord style) */
-.stage{display:none;gap:10px;margin:2px 0 12px;grid-template-columns:1fr}
-.stage.show{display:grid}
-.stage.n2,.stage.n3,.stage.n4{grid-template-columns:repeat(2,minmax(0,1fr))}
-.stage.n3 .scard:first-child{grid-column:1/-1}
-.stage.focus{grid-template-columns:repeat(4,minmax(0,1fr))}
-.scard{position:relative;border-radius:14px;overflow:hidden;background:#000;border:1px solid var(--line2);cursor:pointer;aspect-ratio:16/9;min-width:0}
+/* screen-share stage (Discord style): a compact strip so the chat stays visible */
+.stage{display:none;gap:10px;margin:2px 0 12px;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;padding-bottom:2px}
+.stage.show{display:flex;align-items:flex-start;justify-content:center;flex-wrap:nowrap}
+.scard{position:relative;flex:0 0 auto;height:clamp(104px,20vh,180px);aspect-ratio:16/9;border-radius:12px;overflow:hidden;background:#000;border:1px solid var(--line2);cursor:pointer;min-width:0}
+.scard.mine{height:clamp(84px,14vh,120px)}
 .scard video{display:block;width:100%;height:100%;object-fit:contain;background:#000;pointer-events:none}
-.stage.focus .scard.big{grid-column:1/-1;aspect-ratio:16/9;max-height:56vh}
-.stage.focus .scard.small{aspect-ratio:16/9}
+.stage.focus{flex-wrap:wrap;overflow-x:hidden}
+.stage.focus .scard.big{flex:0 0 100%;height:min(40vh,430px);aspect-ratio:auto;cursor:grab}
+.stage.focus .scard.small{height:76px}
 .stag{position:absolute;left:8px;top:8px;display:flex;align-items:center;gap:6px;padding:4px 10px 4px 8px;border-radius:999px;background:rgba(0,0,0,.7);font-size:12px;max-width:calc(100% - 70px);overflow:hidden;white-space:nowrap}
 .stag .live{width:8px;height:8px;border-radius:50%;background:var(--live);flex-shrink:0}
 .stag b{font-weight:600;overflow:hidden;text-overflow:ellipsis}
@@ -1282,7 +1281,7 @@ function renderStage(){
   if(focusKey&&!items.some(i=>i.id===focusKey))focusKey=null;
   st.className='stage show '+(focusKey?'focus':'n'+Math.min(items.length,4));
   items.forEach(it=>{
-    const card=document.createElement('div');card.className='scard'+(focusKey===it.id?' big':'')+(focusKey&&focusKey!==it.id?' small':'');
+    const card=document.createElement('div');card.className='scard'+(it.mine?' mine':'')+(focusKey===it.id?' big':'')+(focusKey&&focusKey!==it.id?' small':'');
     const vid=camVideo(it.key,'screen');
     if(it.mine){if(vid.srcObject!==scr.stream){vid._ended=false;vid.srcObject=scr.stream}vid.muted=true}
     vid.classList.remove('mirror');card.appendChild(vid);
