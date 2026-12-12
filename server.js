@@ -22,7 +22,7 @@ const MAX_IMAGE_BYTES = 15 * 1024 * 1024;
 const MAX_VIDEO_BYTES = 100 * 1024 * 1024;
 const MAX_JSON_BYTES = 1024 * 1024;
 
-const CALL_DROP_MS = 10000;   // how long a dropped connection may stay in a call
+const CALL_DROP_MS = 45000;   // how long a dropped connection may stay in a call
 const MAX_CALL = 8;           // mesh calls: everyone connects to everyone, keep it small
 const GIPHY_API_KEY = process.env.GIPHY_API_KEY || '';
 const KLIPY_API_KEY = process.env.KLIPY_API_KEY || '';

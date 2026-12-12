@@ -285,6 +285,8 @@ img.media{content-visibility:auto}
 .sbtn:hover{background:rgba(40,40,44,.95)}
 .smin{position:absolute;right:8px;top:8px;z-index:3;display:flex;align-items:center;gap:6px;padding:7px 12px;border:0;border-radius:999px;background:rgba(0,0,0,.78);color:#fff;font:600 12px/1 inherit;font-family:inherit;cursor:pointer;backdrop-filter:blur(6px)}
 .smin:hover{background:rgba(45,45,50,.95)}
+.svol{width:84px;align-self:center;accent-color:#fff;height:4px;cursor:pointer}
+.sbar{align-items:center}
 .zlbl{display:none;width:auto;padding:0 10px;font:600 12px/1 inherit;font-family:inherit}
 .scard.zoomed .zlbl{display:grid}
 .zhint{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);padding:5px 12px;border-radius:999px;background:rgba(0,0,0,.65);font-size:11px;color:#cfcfd6;pointer-events:none;opacity:0;white-space:nowrap}
@@ -1015,7 +1017,7 @@ function onCallEvent(d){
     for(const k of now)if(!prev.has(k)&&k!==meKey())beep('join');
     for(const k of prev)if(!now.has(k)&&k!==meKey()){beep('leave');closeCallPeer(k)}
     for(const k of [...callPeers.keys()])if(!now.has(k))closeCallPeer(k);
-    if(!now.has(meKey())&&!call.joining&&Date.now()-call.joinedAt>3000){cleanupCallLocal();toast('You were disconnected from the call')}
+    if(!now.has(meKey())&&!call.joining&&Date.now()-call.joinedAt>3000){cleanupCallLocal();rejoinCall()}
     syncCamViews();
   }
   renderCall();
@@ -1058,6 +1060,9 @@ const scr={on:false,stream:null,track:null,pubs:new Map(),busy:false,kind:'scree
 const camViews=new Map(),camReq=new Map(),camVids=new Map(); // keys are "kind|nick"
 const srcOf=k=>k==='screen'?scr:cam;
 const vkey=(kind,key)=>kind+'|'+key;
+const getSVol=n=>{const m=store.get('prochat.svol',{})[String(n).toLowerCase()];return {v:m&&typeof m.v==='number'?Math.min(1,Math.max(0,m.v)):1,m:!!(m&&m.m)}};
+function setSVol(n,v,m){const all=store.get('prochat.svol',{});all[String(n).toLowerCase()]={v,m};store.set('prochat.svol',all)}
+function applySVol(vid,n){const s=getSVol(n);vid.muted=s.m||s.v===0;try{vid.volume=s.v}catch{}}
 function noPause(v){ // a screen share is live, not a video: it cannot be paused
   if(v._np)return;v._np=true;
   v.controls=false;v.disablePictureInPicture=true;v.setAttribute('controlsList','nodownload noplaybackrate noremoteplayback');
@@ -1078,6 +1083,13 @@ function camErrorText(e){
   return 'The camera could not start.';
 }
 const camConstraints=f=>({video:{facingMode:f,width:{ideal:1280},height:{ideal:720},frameRate:{ideal:30}},audio:false});
+let lastRejoin=0;
+async function rejoinCall(){ // the server lost us (restart or long network drop): come back automatically
+  if(Date.now()-lastRejoin<15000){toast('You were disconnected from the call');return}
+  lastRejoin=Date.now();toast('Reconnecting to the call…');
+  try{await joinCall()}catch{}
+  if(!call.inCall)toast('You were disconnected from the call');
+}
 function pushCallState(){if(call.inCall)api('/call/state',{token:me.token,muted:call.muted,deafened:call.deafened,cam:cam.on,facing:cam.facing,screen:scr.on,sq:scr.opts?scr.opts.quality+'p'+scr.opts.fps:''}).catch(()=>{})}
 async function startCamera(){
   if(cam.on||cam.busy)return;
@@ -1176,7 +1188,7 @@ async function onPubOffer(from,desc,kind){
   pc.ontrack=e=>{
     v.stream=e.streams&&e.streams[0]?e.streams[0]:new MediaStream([e.track]);
     const vid=camVideo(key,kind);vid._ended=false;vid.srcObject=v.stream;
-    vid.muted=kind!=='screen'||!!v.mutedByMe; // a shared screen can carry sound
+    if(kind==='screen')applySVol(vid,from);else vid.muted=true; // a shared screen can carry sound
     const pr=vid.play();if(pr&&pr.catch)pr.catch(()=>{vid.muted=true;vid.play().catch(()=>{})});renderCall();
   };
   pc.onconnectionstatechange=()=>{if(pc.connectionState==='failed'){closeCamView(vk);camReq.delete(vk);renderCall()}};
@@ -1297,7 +1309,17 @@ function renderStage(){
     const mk=(icon,title,fn)=>{const b=document.createElement('button');b.type='button';b.className='sbtn';b.title=title;b.setAttribute('aria-label',title);b.innerHTML=ico(icon,16);b.addEventListener('click',e=>{e.stopPropagation();fn(b)});return b};
     if(!it.mine){
       const v=camViews.get(vkey('screen',it.key));
-      bar.appendChild(mk(vid.muted?'headoff':'head',vid.muted?'Turn sound on':'Mute this stream',b=>{vid.muted=!vid.muted;if(v)v.mutedByMe=vid.muted;vid.play().catch(()=>{});b.innerHTML=ico(vid.muted?'headoff':'head',16)}));
+      applySVol(vid,it.nick);
+      const sv=getSVol(it.nick);
+      const rng=document.createElement('input');rng.type='range';rng.min='0';rng.max='100';rng.className='svol';rng.title='Stream volume';rng.setAttribute('aria-label','Stream volume');rng.value=String(Math.round((sv.m?0:sv.v)*100));
+      const mb=mk(vid.muted?'headoff':'head',vid.muted?'Turn sound on':'Mute this stream',b=>{
+        const c=getSVol(it.nick);const nowMuted=!(c.m||c.v===0);
+        setSVol(it.nick,nowMuted?c.v:(c.v||1),nowMuted);applySVol(vid,it.nick);vid.play().catch(()=>{});
+        rng.value=String(Math.round((nowMuted?0:getSVol(it.nick).v)*100));b.innerHTML=ico(nowMuted?'headoff':'head',16);
+      });
+      rng.addEventListener('input',()=>{const val=Number(rng.value)/100;setSVol(it.nick,val,val===0);applySVol(vid,it.nick);vid.play().catch(()=>{});mb.innerHTML=ico(val===0?'headoff':'head',16)});
+      ['click','pointerdown','dblclick'].forEach(ev=>rng.addEventListener(ev,e=>e.stopPropagation()));
+      bar.appendChild(mb);bar.appendChild(rng);
     }
     bar.appendChild(mk('expand','Full screen',()=>fsOf(card)));
     const zl=document.createElement('button');zl.type='button';zl.className='sbtn zlbl';zl.title='Reset zoom';zl.textContent='1×';
@@ -1453,6 +1475,11 @@ function connect(){
   es.onopen=()=>{dot.className='dot'};
   es.onerror=()=>{dot.className='dot off';if(es&&es.readyState===2){clearSession();showModal('Your session is invalid. Please join again.')}};
 }
+/* keep the (free) server awake while anyone has the page open, and reconnect fast after a drop */
+setInterval(()=>{fetch('/health',{cache:'no-store'}).catch(()=>{})},4*60*1000);
+function ensureConnected(){if(me&&me.token&&(!es||es.readyState!==1))connect()}
+window.addEventListener('online',ensureConnected);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){ensureConnected();fetch('/health',{cache:'no-store'}).catch(()=>{})}});
 function enterChat(){
   meName.textContent=me.nick;paintPfp(mePfp,me.nick);
   modal.classList.add('hide');connect();msgInput.focus();
